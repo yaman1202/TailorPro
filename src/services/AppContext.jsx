@@ -139,6 +139,13 @@ export function AppProvider({ children, repository: providedRepository }) {
     }
   }, [repository, data, handleRepositoryError])
 
+  const getOrder = useCallback(async (id) => {
+    const result = await repository.load()
+    if (result.data) setData(result.data)
+    if (result.status === 'ready') setStorageState({ status: 'ready', error: '', raw: null })
+    return result.data?.orders?.find((order) => order.id === id) || null
+  }, [repository])
+
   const createOrder = useCallback(async (order, optionalInitialPayment, optionalMeasurement) => {
     try {
       const result = await repository.createOrder(order, optionalInitialPayment, optionalMeasurement)
@@ -252,6 +259,7 @@ export function AppProvider({ children, repository: providedRepository }) {
     updateRecord,
     deleteRecord,
     createOrder,
+    getOrder,
     updateOrder,
     transitionOrder,
     completeOrderWithPayment,
@@ -260,7 +268,7 @@ export function AppProvider({ children, repository: providedRepository }) {
     updateSettings,
     replaceData,
     retryStorageSave,
-  }), [data, storageState, addRecord, createCustomer, archiveCustomer, updateRecord, deleteRecord, createOrder, updateOrder, transitionOrder, completeOrderWithPayment, recordPayment, exportBackup, updateSettings, replaceData, retryStorageSave])
+  }), [data, storageState, addRecord, createCustomer, archiveCustomer, updateRecord, deleteRecord, createOrder, getOrder, updateOrder, transitionOrder, completeOrderWithPayment, recordPayment, exportBackup, updateSettings, replaceData, retryStorageSave])
 
   return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>
 }

@@ -493,7 +493,7 @@ export class FirestoreRepository {
                 throw new FirestoreRepositoryError('conflict', 'Business data changed before the operation could be applied. Reload and retry.')
               }
               const result = await callback(transaction, firestore, sdk, baseData)
-              transaction.set(workspaceRef, { revision: currentRevision + 1 })
+              if (!result?.idempotent) transaction.set(workspaceRef, { revision: currentRevision + 1 })
               return result
             },
           )
@@ -558,10 +558,11 @@ export class FirestoreRepository {
       const current = this.readWorkspace(baseData)
       this.requireInitializedWorkspace(current)
       const targetSnapshot = await transaction.get(documentRef(firestore, sdk, collectionName, nextRecord.id))
-      if (targetSnapshot.exists()) {
-        throw new Error(`${collectionName} already contains a record with ID "${nextRecord.id}".`)
-      }
-      if (current[collectionName].some((item) => item.id === nextRecord.id)) {
+      const existingRecord = current[collectionName].find((item) => item.id === nextRecord.id)
+      if (targetSnapshot.exists() || existingRecord) {
+        if (existingRecord && safeMetadataEqual(existingRecord, nextRecord)) {
+          return { data: current, record: existingRecord, idempotent: true }
+        }
         throw new Error(`${collectionName} already contains a record with ID "${nextRecord.id}".`)
       }
       const validation = validateEntity(collectionName, nextRecord, current)
@@ -671,8 +672,39 @@ export class FirestoreRepository {
       this.requireInitializedWorkspace(current)
       const targetOrderRef = documentRef(firestore, sdk, 'orders', newOrder.id)
       const targetOrderSnapshot = await transaction.get(targetOrderRef)
-      if (targetOrderSnapshot.exists()) throw new Error(`orders already contains a record with ID "${newOrder.id}".`)
-      if (current.orders.some((item) => item.id === newOrder.id)) {
+      const existingOrder = current.orders.find((item) => item.id === newOrder.id)
+      if (targetOrderSnapshot.exists() || existingOrder) {
+        const expectedOrder = newMeasurement
+          ? { ...newOrder, measurementId: newMeasurement.id }
+          : newOrder
+        const existingMeasurement = newMeasurement
+          ? current.measurements.find((item) => item.id === newMeasurement.id)
+          : null
+        const existingPayment = initialPayment
+          ? current.payments.find((item) => item.id === initialPayment.id)
+          : null
+        const accountingRef = documentRef(firestore, sdk, 'orderAccounting', newOrder.id)
+        const existingAccounting = await transaction.get(accountingRef)
+        const expectedPaidMinorUnits = initialPayment ? toMinorUnits(initialPayment.amount) : 0
+        const expectedPaymentCount = initialPayment ? 1 : 0
+        const sameOrder = existingOrder && safeMetadataEqual(existingOrder, expectedOrder)
+        const sameMeasurement = !newMeasurement
+          || (existingMeasurement && safeMetadataEqual(existingMeasurement, newMeasurement))
+        const samePayment = !initialPayment
+          || (existingPayment && safeMetadataEqual(existingPayment, initialPayment))
+        const sameAccounting = existingAccounting.exists()
+          && Number(existingAccounting.data().paidMinorUnits) === expectedPaidMinorUnits
+          && Number(existingAccounting.data().paymentCount || 0) === expectedPaymentCount
+          && (!initialPayment || existingAccounting.data().lastPaymentId === initialPayment.id)
+        if (targetOrderSnapshot.exists() && sameOrder && sameMeasurement && samePayment && sameAccounting) {
+          return {
+            data: current,
+            record: existingOrder,
+            payment: existingPayment,
+            measurement: existingMeasurement,
+            idempotent: true,
+          }
+        }
         throw new Error(`orders already contains a record with ID "${newOrder.id}".`)
       }
       let nextData = current

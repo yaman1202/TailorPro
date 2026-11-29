@@ -15,7 +15,12 @@ import {
   validateOrderUpdate,
   validatePayment,
 } from './orderAccounting.js'
-import { createOrderRecord, transitionOrder } from './orderWorkflow.js'
+import {
+  attachMeasurementPhotoToOrder,
+  createOrderRecord,
+  createOrderWithMeasurementPhoto,
+  transitionOrder,
+} from './orderWorkflow.js'
 
 const payment = (overrides = {}) => ({
   id: 'pay-1',
@@ -120,4 +125,106 @@ test('order edits and deletion cannot detach or understate recorded payment hist
   assert.equal(validateOrderUpdate(order, { ...order, amount: 60 }, payments).valid, true)
   assert.equal(canDeleteOrder(order, payments), false)
   assert.equal(canDeleteOrder(order, []), true)
+})
+
+
+test('measurement photo failure keeps the order saved and retry only repeats photo attachment', async () => {
+  const order = { id: 'retry-order', customerId: 'customer-1', status: 'New' }
+  let createdCount = 0
+  let uploadCount = 0
+  let savedOrder = null
+
+  const first = await createOrderWithMeasurementPhoto({
+    order,
+    photoFile: { name: 'measurements.jpg' },
+    photoUploadId: 'photo-attempt-1',
+    createOrder: async (record) => {
+      createdCount += 1
+      savedOrder = record
+      return record
+    },
+    uploadPhoto: async () => {
+      uploadCount += 1
+      throw new Error('Firebase Storage requires Blaze.')
+    },
+    updateOrder: async (id, updates) => ({ ...savedOrder, id, ...updates }),
+    getOrder: async () => savedOrder,
+    deletePhoto: async () => {},
+  })
+
+  assert.equal(first.order.id, order.id)
+  assert.equal(first.orderCreated, true)
+  assert.equal(first.photoAttached, false)
+  assert.match(first.error, /requires Blaze/i)
+  assert.equal(createdCount, 1)
+  assert.equal(uploadCount, 1)
+
+  const retry = await attachMeasurementPhotoToOrder({
+    orderId: order.id,
+    file: { name: 'measurements.jpg' },
+    uploadId: 'photo-attempt-1',
+    uploadPhoto: async () => {
+      uploadCount += 1
+      return {
+        path: 'businesses/business-1/orders/retry-order/measurement/measurement-photo-attempt-1.jpg',
+        name: 'measurement-photo-attempt-1.jpg',
+        contentType: 'image/jpeg',
+        size: 42,
+        uploadedAt: '2026-10-30T00:00:00.000Z',
+      }
+    },
+    updateOrder: async (id, updates) => {
+      savedOrder = { ...savedOrder, id, ...updates }
+      return savedOrder
+    },
+    getOrder: async () => savedOrder,
+    deletePhoto: async () => {},
+  })
+
+  assert.equal(retry.photoAttached, true)
+  assert.equal(retry.order.measurementPhoto.name, 'measurement-photo-attempt-1.jpg')
+  assert.equal(createdCount, 1)
+  assert.equal(uploadCount, 2)
+})
+
+test('photo metadata failure cleans up only after a read confirms the order was not linked', async () => {
+  const deletedPaths = []
+  const photo = {
+    path: 'businesses/business-1/orders/retry-order/measurement/measurement-photo.jpg',
+    name: 'measurement-photo.jpg',
+    contentType: 'image/jpeg',
+    size: 42,
+    uploadedAt: '2026-10-30T00:00:00.000Z',
+  }
+  const result = await attachMeasurementPhotoToOrder({
+    orderId: 'retry-order',
+    file: { name: 'measurements.jpg' },
+    uploadId: 'photo',
+    uploadPhoto: async () => photo,
+    updateOrder: async () => null,
+    getOrder: async () => ({ id: 'retry-order' }),
+    deletePhoto: async (path) => deletedPaths.push(path),
+  })
+
+  assert.equal(result.photoAttached, false)
+  assert.deepEqual(deletedPaths, [photo.path])
+  assert.match(result.error, /not linked/i)
+})
+
+test('uncertain Firestore photo-link status retains the file for a safe retry', async () => {
+  const deletedPaths = []
+  const result = await attachMeasurementPhotoToOrder({
+    orderId: 'retry-order',
+    file: { name: 'measurements.jpg' },
+    uploadId: 'photo',
+    uploadPhoto: async () => ({ path: 'photo-path', name: 'photo.jpg' }),
+    updateOrder: async () => null,
+    getOrder: async () => { throw new Error('Firestore is unavailable.') },
+    deletePhoto: async (path) => deletedPaths.push(path),
+  })
+
+  assert.equal(result.photoAttached, false)
+  assert.equal(result.uncertain, true)
+  assert.deepEqual(deletedPaths, [])
+  assert.match(result.error, /Retry safely/i)
 })

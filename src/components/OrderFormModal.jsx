@@ -3,7 +3,11 @@ import { Camera, ImagePlus, Plus, Ruler, Trash2, UserCheck, X } from 'lucide-rea
 import useAppData from '../services/useAppData.jsx'
 import { getLocalDateKey } from '../services/formatters.js'
 import { createOrderId, normalizeMoney, paymentMethods } from '../services/orderAccounting.js'
-import { createOrderRecord } from '../services/orderWorkflow.js'
+import {
+  attachMeasurementPhotoToOrder,
+  createOrderRecord,
+  createOrderWithMeasurementPhoto,
+} from '../services/orderWorkflow.js'
 import { Button, FormField, Modal, Select } from './UI.jsx'
 import { getMeasurementGarmentsForOrder, measurementFields } from '../data/measurementTemplates.js'
 import { validateEntity } from '../services/validation.js'
@@ -24,9 +28,19 @@ const garments = [
 
 const emptyCustomer = { name: '', phone: '', email: '', address: '', city: '' }
 
-function createMeasurementId() {
+function createPhotoUploadId() {
   const suffix = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
-  return `m-${suffix}`
+  return suffix.replace(/[^A-Za-z0-9-]/g, '')
+}
+
+async function uploadOrderPhoto(values) {
+  const { uploadOrderMeasurementPhoto } = await import('../services/firebase/orderMeasurementPhotos.js')
+  return uploadOrderMeasurementPhoto(values)
+}
+
+async function deleteOrderPhoto(path) {
+  const { deleteOrderMeasurementPhoto } = await import('../services/firebase/orderMeasurementPhotos.js')
+  return deleteOrderMeasurementPhoto(path)
 }
 
 function getInitialForm(editing, presetCustomer) {
@@ -63,9 +77,11 @@ export default function OrderFormModal({ editing = null, presetCustomer = null, 
     settings,
     createCustomer,
     createOrder,
+    getOrder,
     updateOrder,
   } = useAppData()
 
+  const [orderOperation] = useState(() => ({ id: createOrderId(), createdAt: getLocalDateKey() }))
   const [form, setForm] = useState(() => getInitialForm(editing, presetCustomer))
   const [measurementUnit, setMeasurementUnit] = useState('in')
   const [measurementValues, setMeasurementValues] = useState({})
@@ -77,7 +93,10 @@ export default function OrderFormModal({ editing = null, presetCustomer = null, 
   const [customerFeedback, setCustomerFeedback] = useState(null)
   const [orderFeedback, setOrderFeedback] = useState('')
   const [savingOrder, setSavingOrder] = useState(false)
+  const [savedOrder, setSavedOrder] = useState(null)
+  const [savedOrderCustomer, setSavedOrderCustomer] = useState(null)
   const [measurementPhoto, setMeasurementPhoto] = useState(null)
+  const [measurementPhotoUploadId, setMeasurementPhotoUploadId] = useState('')
   const [measurementPhotoError, setMeasurementPhotoError] = useState('')
   const measurementPhotoPreview = useMemo(() => (
     measurementPhoto ? URL.createObjectURL(measurementPhoto) : ''
@@ -123,6 +142,12 @@ export default function OrderFormModal({ editing = null, presetCustomer = null, 
       return
     }
     setMeasurementPhoto(file)
+    setMeasurementPhotoUploadId(createPhotoUploadId())
+  }
+
+  const closeModal = () => {
+    if (savedOrder && savedOrderCustomer) onSuccess?.(savedOrder, savedOrderCustomer)
+    onClose()
   }
 
   const addCustomMeasurementField = () => {
@@ -168,7 +193,7 @@ export default function OrderFormModal({ editing = null, presetCustomer = null, 
     setCustomerFeedback(null)
     setOrderFeedback('')
     try {
-      const { record, error } = await createCustomer({ ...values, joined })
+      const { record, error } = await createCustomer({ ...values, id: `c-${orderOperation.id}`, joined })
       if (!record) {
         setCustomerFeedback({ type: 'error', text: error || 'Customer could not be saved. Check the repository status and try again.' })
         return
@@ -189,6 +214,26 @@ export default function OrderFormModal({ editing = null, presetCustomer = null, 
     setOrderFeedback('')
     setMeasurementPhotoError('')
     setCustomerFeedback((current) => (current?.type === 'success' ? current : null))
+
+    if (savedOrder) {
+      const retry = await attachMeasurementPhotoToOrder({
+        orderId: savedOrder.id,
+        file: measurementPhoto,
+        uploadId: measurementPhotoUploadId,
+        uploadPhoto: uploadOrderPhoto,
+        updateOrder,
+        getOrder,
+        deletePhoto: deleteOrderPhoto,
+      })
+      if (retry.photoAttached) {
+        onSuccess?.(retry.order, savedOrderCustomer)
+        onClose()
+      } else {
+        setOrderFeedback(retry.error || 'The order is saved, but its measurement photo could not be linked. Retry safely.')
+      }
+      setSavingOrder(false)
+      return
+    }
 
     const baseData = { customers, measurements, orders, payments, staff, inventory }
     let targetCustomer = editing
@@ -230,11 +275,11 @@ export default function OrderFormModal({ editing = null, presetCustomer = null, 
         .filter((profile) => profile.customerId === targetCustomer.id && profile.garment === measurementGarment)
         .reduce((max, profile) => Math.max(max, profile.version || 0), 0) + 1
       newMeasurement = {
-        id: createMeasurementId(),
+        id: `m-${orderOperation.id}`,
         customerId: targetCustomer.id,
         customer: targetCustomer.name,
         garment: measurementGarment,
-        date: today,
+        date: orderOperation.createdAt,
         version,
         unit: measurementUnit,
         values: Object.fromEntries(
@@ -284,8 +329,8 @@ export default function OrderFormModal({ editing = null, presetCustomer = null, 
       return
     }
 
-    const id = createOrderId()
-    const order = createOrderRecord(orderValues, id)
+    const id = orderOperation.id
+    const order = createOrderRecord(orderValues, id, orderOperation.createdAt)
     const validationData = {
       ...baseData,
       customers: pendingCustomerValues ? [targetCustomer, ...customers] : customers,
@@ -316,7 +361,7 @@ export default function OrderFormModal({ editing = null, presetCustomer = null, 
     }
 
     if (pendingCustomerValues) {
-      const { record, error } = await createCustomer(pendingCustomerValues)
+      const { record, error } = await createCustomer({ ...pendingCustomerValues, id: `c-${orderOperation.id}` })
       if (!record) {
         setCustomerFeedback({ type: 'error', text: error || 'Customer could not be saved. Check the repository status and try again.' })
         setSavingOrder(false)
@@ -337,57 +382,85 @@ export default function OrderFormModal({ editing = null, presetCustomer = null, 
     }
 
     const initialPayment = orderValues.advance > 0
-      ? { orderId: id, customer: targetCustomer.name, date: today, amount: orderValues.advance, method: advanceMethod, type: 'Advance' }
+      ? {
+        id: `p-${id}`,
+        orderId: id,
+        customer: targetCustomer.name,
+        date: orderOperation.createdAt,
+        amount: orderValues.advance,
+        method: advanceMethod,
+        type: 'Advance',
+      }
       : undefined
 
-
-    let uploadedPhoto = null
-    if (measurementPhoto) {
-      try {
-        const { uploadOrderMeasurementPhoto } = await import('../services/firebase/orderMeasurementPhotos.js')
-        uploadedPhoto = await uploadOrderMeasurementPhoto({ orderId: id, file: measurementPhoto })
-        order.measurementPhoto = uploadedPhoto
-      } catch (error) {
-        setOrderFeedback(error.message || 'Measurement photo could not be uploaded. Please try again.')
-        setSavingOrder(false)
-        return
-      }
-    }
-
-    const created = await createOrder(order, initialPayment, newMeasurement)
-    if (!created) {
-      if (uploadedPhoto) {
-        try {
-          const { deleteOrderMeasurementPhoto } = await import('../services/firebase/orderMeasurementPhotos.js')
-          await deleteOrderMeasurementPhoto(uploadedPhoto.path)
-        } catch (cleanupError) {
-          console.error('Unable to clean up orphaned measurement photo:', cleanupError)
-        }
-      }
-      setOrderFeedback('Order could not be saved. Review any error notice above and try again.')
+    const result = await createOrderWithMeasurementPhoto({
+      order,
+      initialPayment,
+      measurement: newMeasurement,
+      photoFile: measurementPhoto,
+      photoUploadId: measurementPhotoUploadId,
+      createOrder,
+      updateOrder,
+      getOrder,
+      uploadPhoto: uploadOrderPhoto,
+      deletePhoto: deleteOrderPhoto,
+    })
+    if (!result.order) {
+      setOrderFeedback(result.error || 'Order could not be saved. Review any repository error notice and retry.')
       setSavingOrder(false)
       return
     }
-    onSuccess?.(created, targetCustomer)
-    onClose()
+    if (result.photoSkipped || result.photoAttached) {
+      onSuccess?.(result.order, targetCustomer)
+      onClose()
+      setSavingOrder(false)
+      return
+    }
+
+    setSavedOrder(result.order)
+    setSavedOrderCustomer(targetCustomer)
+    setOrderFeedback(
+      `Order ${result.order.id} was saved, but its measurement photo was not saved. ${result.error} Retry the photo upload or close this form; the order will not be created again.`,
+    )
     setSavingOrder(false)
   }
 
   return (
     <Modal
-      title={editing ? 'Edit order' : 'Create an order'}
-      description={
-        editing
+      title={savedOrder ? 'Order saved' : editing ? 'Edit order' : 'Create an order'}
+      description={savedOrder
+        ? 'Your order is saved. Retry the measurement photo upload or close this form.'
+        : editing
           ? 'Make a note of the details and we’ll take it from here.'
           : presetCustomer
             ? `Creating a new order for ${presetCustomer.name}.`
             : 'Add the new customer details and order information together.'
       }
-      onClose={onClose}
+      onClose={closeModal}
       wide
     >
       <form className="form-stack" onSubmit={save}>
-        <div className="form-grid">
+        {savedOrder ? (
+          <section className="order-inline-measurements order-photo-retry" role="status">
+            <div className="order-inline-measurements-heading">
+              <span className="measurement-record-icon"><Camera size={17} /></span>
+              <div>
+                <strong>Order {savedOrder.id} is saved</strong>
+                <small>The order and its payment details are already in Firestore. Retry will only upload and attach this photo.</small>
+              </div>
+            </div>
+            {measurementPhotoPreview && (
+              <div className="measurement-photo-selected">
+                <img src={measurementPhotoPreview} alt="Selected handwritten measurement sheet" className="measurement-photo-local-preview" />
+                <div className="measurement-photo-file-details">
+                  <span>{measurementPhoto?.name}</span>
+                  <small>{((measurementPhoto?.size || 0) / 1024 / 1024).toFixed(2)} MB</small>
+                </div>
+              </div>
+            )}
+          </section>
+        ) : (
+          <div className="form-grid">
           {editing ? (
             <FormField label="Customer">
               <Select
@@ -688,7 +761,8 @@ export default function OrderFormModal({ editing = null, presetCustomer = null, 
               </Select>
             </FormField>
           )}
-        </div>
+          </div>
+        )}
 
         {orderFeedback && (
           <p className="customer-feedback customer-feedback-error" role="alert">
@@ -697,11 +771,11 @@ export default function OrderFormModal({ editing = null, presetCustomer = null, 
         )}
 
         <div className="modal-actions">
-          <Button type="button" variant="secondary" disabled={savingOrder || savingCustomer} onClick={onClose}>
-            Cancel
+          <Button type="button" variant="secondary" disabled={savingOrder || savingCustomer} onClick={closeModal}>
+            {savedOrder ? 'Close' : 'Cancel'}
           </Button>
-          <Button type="submit" disabled={savingOrder || savingCustomer}>
-            {savingOrder ? 'Saving order…' : editing ? 'Save changes' : 'Create order'}
+          <Button type="submit" disabled={savingOrder || savingCustomer || (savedOrder && !measurementPhoto)}>
+            {savingOrder ? 'Saving order…' : savedOrder ? 'Retry photo upload' : editing ? 'Save changes' : 'Create order'}
           </Button>
         </div>
       </form>

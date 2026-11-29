@@ -19,6 +19,112 @@ export function createOrderRecord(values, id, createdAt = getLocalDateKey()) {
   return { ...values, id, status: 'New', createdAt }
 }
 
+function errorMessage(error, fallback) {
+  return typeof error?.message === 'string' && error.message.trim() ? error.message : fallback
+}
+
+export async function attachMeasurementPhotoToOrder({
+  orderId,
+  file,
+  uploadId,
+  uploadPhoto,
+  updateOrder,
+  getOrder,
+  deletePhoto,
+}) {
+  let photo
+  try {
+    photo = await uploadPhoto({ orderId, file, uploadId })
+  } catch (error) {
+    return {
+      order: null,
+      photoAttached: false,
+      error: errorMessage(error, 'Measurement photo could not be uploaded. Retry the photo upload.'),
+    }
+  }
+
+  let updatedOrder
+  let updateError
+  try {
+    updatedOrder = await updateOrder(orderId, { measurementPhoto: photo })
+  } catch (error) {
+    updateError = error
+  }
+  if (updatedOrder) return { order: updatedOrder, photoAttached: true, error: '' }
+
+  let currentOrder
+  try {
+    currentOrder = await getOrder(orderId)
+  } catch (error) {
+    return {
+      order: null,
+      photo,
+      photoAttached: false,
+      uncertain: true,
+      error: `The order is saved, but TailorPro could not confirm whether its photo was linked. Retry safely; the same uploaded file will be reused. ${errorMessage(updateError || error, 'The link status could not be checked.')}`,
+    }
+  }
+  if (currentOrder?.measurementPhoto?.path === photo.path) {
+    return { order: currentOrder, photoAttached: true, error: '' }
+  }
+
+  let cleanupError
+  try {
+    await deletePhoto(photo.path)
+  } catch (error) {
+    cleanupError = error
+  }
+  const updateMessage = errorMessage(updateError, 'TailorPro could not save the photo metadata.')
+  const cleanupMessage = cleanupError
+    ? ` The uploaded file could not be removed yet; retrying will reuse the same file. ${errorMessage(cleanupError, '')}`
+    : ''
+  return {
+    order: currentOrder || null,
+    photo,
+    photoAttached: false,
+    error: `The order is saved, but its measurement photo was not linked. ${updateMessage}${cleanupMessage}`,
+  }
+}
+
+export async function createOrderWithMeasurementPhoto({
+  order,
+  initialPayment,
+  measurement,
+  photoFile,
+  photoUploadId,
+  createOrder,
+  updateOrder,
+  getOrder,
+  uploadPhoto,
+  deletePhoto,
+}) {
+  let createdOrder
+  try {
+    createdOrder = await createOrder(order, initialPayment, measurement)
+  } catch (error) {
+    return {
+      order: null,
+      photoAttached: false,
+      error: errorMessage(error, 'Order could not be saved. Review the repository error and retry.'),
+    }
+  }
+  if (!createdOrder) {
+    return { order: null, photoAttached: false, error: 'Order could not be saved. Review the repository error and retry.' }
+  }
+  if (!photoFile) return { order: createdOrder, photoAttached: false, photoSkipped: true, error: '' }
+
+  const photoResult = await attachMeasurementPhotoToOrder({
+    orderId: createdOrder.id,
+    file: photoFile,
+    uploadId: photoUploadId,
+    uploadPhoto,
+    updateOrder,
+    getOrder,
+    deletePhoto,
+  })
+  return { ...photoResult, order: photoResult.order || createdOrder, orderCreated: true }
+}
+
 export function transitionOrder(order, nextStatus) {
   if (!canTransitionOrder(order, nextStatus)) {
     if (order && orderStatuses.includes(nextStatus)

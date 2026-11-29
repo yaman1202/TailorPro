@@ -2,11 +2,12 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { after, before, beforeEach, test } from 'node:test'
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing'
-import { doc, setDoc } from 'firebase/firestore'
-import { getMetadata, ref, uploadBytes } from 'firebase/storage'
+import { deleteDoc, doc, setDoc } from 'firebase/firestore'
+import { getBytes, getMetadata, ref, uploadBytes } from 'firebase/storage'
+import { FirestoreRepository } from '../firestoreRepository.js'
 
 const PROJECT_ID = 'demo-tailorpro-rules'
-const BUSINESS_ID = 'tailorpro-dev-802c'
+const BUSINESS_ID = 'tailorpro-dev-802c2'
 const OWNER_UID = 'tailorpro-storage-owner'
 const ORDER_ID = 'ORDER-TEST-1'
 const OBJECT_PATH = `businesses/${BUSINESS_ID}/orders/${ORDER_ID}/measurement/measurement-test-1.jpg`
@@ -34,7 +35,9 @@ beforeEach(async () => {
   await testEnvironment.clearFirestore()
   await testEnvironment.clearStorage()
   await testEnvironment.withSecurityRulesDisabled(async (context) => {
-    await setDoc(doc(context.firestore(), 'businesses', BUSINESS_ID), { ownerUid: OWNER_UID })
+    const firestore = context.firestore()
+    await setDoc(doc(firestore, 'businesses', BUSINESS_ID), { ownerUid: OWNER_UID })
+    await setDoc(doc(firestore, 'businesses', BUSINESS_ID, 'orders', ORDER_ID), { id: ORDER_ID })
   })
 })
 
@@ -94,5 +97,98 @@ test('the owner cannot upload an unsupported content type or mismatched order me
   await assertFails(uploadBytes(mismatchedMetadata, imageBytes, {
     contentType: 'image/jpeg',
     customMetadata: { orderId: 'ANOTHER-ORDER', uploadedBy: OWNER_UID },
+  }))
+})
+
+
+test('the order-first photo workflow persists order, payment, private upload, and metadata', async () => {
+  const ownerContext = testEnvironment.authenticatedContext(OWNER_UID)
+  const ownerFirestore = ownerContext.firestore()
+  const order = {
+    id: 'ORDER-E2E-1',
+    customerId: 'e2e-customer',
+    customer: 'Measurement Photo Customer',
+    garment: 'Formal shirt',
+    tailor: '',
+    dueDate: '2026-12-15',
+    amount: 800,
+    advance: 100,
+    status: 'New',
+    createdAt: '2026-11-29',
+  }
+  const payment = {
+    id: 'ORDER-E2E-ADVANCE',
+    orderId: order.id,
+    customer: order.customer,
+    date: order.createdAt,
+    amount: order.advance,
+    method: 'Cash',
+    type: 'Advance',
+  }
+
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    const firestore = context.firestore()
+    await deleteDoc(doc(firestore, 'businesses', BUSINESS_ID, 'orders', ORDER_ID))
+    await setDoc(doc(firestore, 'businesses', BUSINESS_ID, 'workspaceMetadata', 'current'), { revision: 1 })
+    await setDoc(doc(firestore, 'businesses', BUSINESS_ID, 'customers', order.customerId), {
+      id: order.customerId,
+      name: order.customer,
+      phone: '555-0190',
+      joined: order.createdAt,
+    })
+    await setDoc(doc(firestore, 'businesses', BUSINESS_ID, 'settings', 'business-profile'), {
+      businessName: 'TailorPro Emulator Studio',
+      owner: 'Test Owner',
+      email: 'owner@example.com',
+      phone: '555-0100',
+      address: '',
+      currency: 'INR',
+      reminders: true,
+      lowStockAlerts: true,
+    })
+  })
+
+  const repository = new FirestoreRepository({
+    firestoreProvider: () => ownerFirestore,
+    currentUserProvider: () => ({ uid: OWNER_UID }),
+  })
+  const created = await repository.createOrder(order, payment)
+  assert.equal(created.record.id, order.id)
+  assert.equal(created.data.payments.some((entry) => entry.id === payment.id), true)
+
+  const fileRef = ref(ownerContext.storage(), OBJECT_PATH.replace(ORDER_ID, order.id))
+  const upload = await assertSucceeds(uploadBytes(fileRef, imageBytes, {
+    contentType: 'image/jpeg',
+    customMetadata: { orderId: order.id, uploadedBy: OWNER_UID },
+  }))
+  const photo = {
+    path: `businesses/${BUSINESS_ID}/orders/${order.id}/measurement/measurement-test-1.jpg`,
+    name: 'measurement-test-1.jpg',
+    contentType: 'image/jpeg',
+    size: imageBytes.length,
+    uploadedAt: upload.metadata.timeCreated,
+  }
+  const linked = await repository.updateOrder(order.id, { measurementPhoto: photo })
+  assert.deepEqual(linked.record.measurementPhoto, photo)
+
+  const reloaded = await repository.load()
+  assert.equal(reloaded.data.orders.filter((entry) => entry.id === order.id).length, 1)
+  assert.deepEqual(reloaded.data.orders[0].measurementPhoto, photo)
+  assert.equal(reloaded.data.payments.filter((entry) => entry.id === payment.id).length, 1)
+  const retrieved = await assertSucceeds(getBytes(fileRef))
+  assert.deepEqual([...new Uint8Array(retrieved)], [...imageBytes])
+
+  const otherStorage = testEnvironment.authenticatedContext('different-user').storage()
+  await assertFails(getBytes(ref(otherStorage, fileRef.fullPath)))
+})
+
+
+test('an owner cannot create a measurement photo for an order outside the business workspace', async () => {
+  const storage = testEnvironment.authenticatedContext(OWNER_UID).storage()
+  const unknownOrderId = 'ORDER-NOT-FOUND'
+  const unknownOrderRef = ref(storage, OBJECT_PATH.replace(ORDER_ID, unknownOrderId))
+  await assertFails(uploadBytes(unknownOrderRef, imageBytes, {
+    contentType: 'image/jpeg',
+    customMetadata: { orderId: unknownOrderId, uploadedBy: OWNER_UID },
   }))
 })

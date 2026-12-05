@@ -1,3 +1,4 @@
+Warning: fs was declared with const; use let for reassignable variables.
 import { jsPDF } from 'jspdf'
 import { getOrderBalance, getPaidForOrder } from './orderAccounting.js'
 import { getCurrencyLocale } from './formatters.js'
@@ -81,7 +82,7 @@ export async function downloadOrderPdf({
   payments = [],
   measurements = [],
   generatedAt = new Date(),
-  loadPhoto = (path) => import('./firebase/orderMeasurementPhotos.js')
+  loadPhoto = (path) => import('./orderMeasurementPhotos.js')
     .then(({ getOrderMeasurementPhotoBlob }) => getOrderMeasurementPhotoBlob(path)),
   savePdf = (document, filename) => document.save(filename),
 }) {

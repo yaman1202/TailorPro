@@ -1,6 +1,7 @@
+Warning: fs was declared with const; use let for reassignable variables.
 import { useState } from 'react'
 import { ArrowRight, LockKeyhole, Scissors } from 'lucide-react'
-import { getAuthErrorMessage, isUnknownResetEmail } from '../services/firebase/authHelpers.js'
+import { getAuthErrorMessage, isUnknownResetEmail } from '../services/authService.js'
 import useAuth from '../services/useAuth.jsx'
 
 export default function Login() {

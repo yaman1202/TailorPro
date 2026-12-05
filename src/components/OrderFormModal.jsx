@@ -1,3 +1,4 @@
+Warning: fs was declared with const; use let for reassignable variables.
 import { useEffect, useMemo, useState } from 'react'
 import { Camera, ImagePlus, Plus, Ruler, Trash2, UserCheck, X } from 'lucide-react'
 import useAppData from '../services/useAppData.jsx'
@@ -35,12 +36,12 @@ function createPhotoUploadId() {
 }
 
 async function uploadOrderPhoto(values) {
-  const { uploadOrderMeasurementPhoto } = await import('../services/firebase/orderMeasurementPhotos.js')
+  const { uploadOrderMeasurementPhoto } = await import('../services/orderMeasurementPhotos.js')
   return uploadOrderMeasurementPhoto(values)
 }
 
 async function deleteOrderPhoto(path) {
-  const { deleteOrderMeasurementPhoto } = await import('../services/firebase/orderMeasurementPhotos.js')
+  const { deleteOrderMeasurementPhoto } = await import('../services/orderMeasurementPhotos.js')
   return deleteOrderMeasurementPhoto(path)
 }
 
@@ -243,7 +244,11 @@ export default function OrderFormModal({ editing = null, presetCustomer = null, 
           try {
             await deleteOrderPhoto(savedOrder.measurementPhoto.path)
           } catch (cleanupError) {
-            console.error('The previous measurement photo could not be removed after replacement:', cleanupError)
+            setOrderFeedback('The replacement photo is attached, but the previous private photo could not be removed at '
+              + savedOrder.measurementPhoto.path + '. Retry cleanup or remove that object in Supabase Storage. '
+              + (cleanupError.message || ''))
+            setSavingOrder(false)
+            return
           }
         }
         onSuccess?.(retry.order, savedOrderCustomer)
@@ -383,7 +388,13 @@ export default function OrderFormModal({ editing = null, presetCustomer = null, 
           try {
             await deleteOrderPhoto(editing.measurementPhoto.path)
           } catch (cleanupError) {
-            console.error('The previous measurement photo could not be removed after replacement:', cleanupError)
+            setSavedOrder({ ...photoResult.order, measurementPhoto: editing.measurementPhoto })
+            setSavedOrderCustomer(targetCustomer)
+            setOrderFeedback('The replacement photo is attached, but the previous private photo could not be removed at '
+              + editing.measurementPhoto.path + '. Retry cleanup or remove that object in Supabase Storage. '
+              + (cleanupError.message || ''))
+            setSavingOrder(false)
+            return
           }
         }
         onSuccess?.(photoResult.order, targetCustomer)

@@ -1,3 +1,4 @@
+Warning: fs was declared with const; use let for reassignable variables.
 import { useEffect, useState } from 'react'
 
 export default function MeasurementPhotoPreview({ photo }) {
@@ -6,7 +7,7 @@ export default function MeasurementPhotoPreview({ photo }) {
   useEffect(() => {
     let active = true
     let objectUrl = ''
-    import('../services/firebase/orderMeasurementPhotos.js')
+    import('../services/orderMeasurementPhotos.js')
       .then(({ getOrderMeasurementPhotoBlob }) => getOrderMeasurementPhotoBlob(photo.path))
       .then((blob) => {
         objectUrl = URL.createObjectURL(blob)
@@ -18,7 +19,7 @@ export default function MeasurementPhotoPreview({ photo }) {
           setResult({
             path: photo.path,
             url: '',
-            error: 'The measurement photo could not be loaded. Check the configured Storage bucket and owner access.',
+            error: 'The measurement photo could not be loaded. Check Supabase Storage configuration and owner access.',
           })
         }
       })

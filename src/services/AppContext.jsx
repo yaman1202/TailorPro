@@ -1,3 +1,4 @@
+Warning: fs was declared with const; use let for reassignable variables.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AppDataContext } from './appDataContext.js'
 import { assertDataRepository } from './dataRepository.js'
@@ -126,12 +127,12 @@ export function AppProvider({ children, repository: providedRepository }) {
 
       if (orderBeingDeleted?.measurementPhoto?.path) {
         try {
-          const { deleteOrderMeasurementPhoto } = await import('./firebase/orderMeasurementPhotos.js')
+          const { deleteOrderMeasurementPhoto } = await import('./orderMeasurementPhotos.js')
           await deleteOrderMeasurementPhoto(orderBeingDeleted.measurementPhoto.path)
         } catch (cleanupError) {
           setStorageState({
             status: 'operation-error',
-            error: `Order ${id} was deleted, but its measurement photo remains in private Firebase Storage at ${orderBeingDeleted.measurementPhoto.path}. Owner cleanup is required. ${cleanupError.message || ''}`.trim(),
+            error: `Order ${id} was deleted, but its measurement photo remains in private Supabase Storage at ${orderBeingDeleted.measurementPhoto.path}. Owner cleanup is required. ${cleanupError.message || ''}`.trim(),
             errorType: 'storage-cleanup',
             operation: 'delete photo cleanup',
             raw: null,

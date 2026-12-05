@@ -1,3 +1,4 @@
+Warning: fs was declared with const; use let for reassignable variables.
 # Logs
 logs
 *.log
@@ -30,3 +31,6 @@ dist-ssr
 
 # Test coverage
 coverage/
+
+# Local, redacted migration reports from the one-time Firebase import.
+tailorpro-migration-report*.json

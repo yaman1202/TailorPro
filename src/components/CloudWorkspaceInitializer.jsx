@@ -1,3 +1,4 @@
+Warning: fs was declared with const; use let for reassignable variables.
 import { useRef, useState } from 'react'
 import { Check, Store, Upload } from 'lucide-react'
 import { Button, FormField, Select } from './UI.jsx'
@@ -97,8 +98,8 @@ export default function CloudWorkspaceInitializer() {
         <span className="eyebrow">TAILORPRO CLOUD WORKSPACE</span>
         <h1>Initialize your studio</h1>
         <p>
-          This Firestore workspace is empty. Set up a fresh studio profile to get started immediately,
-          or import a validated TailorPro JSON backup.
+          This Supabase workspace has no saved studio settings. Set up the profile or import a validated TailorPro JSON backup.
+          The owner account must already be attached to a TailorPro business in Supabase before either action can save.
         </p>
 
         <div className="filter-pills" role="tablist" aria-label="Workspace initialization method" style={{ marginBottom: '18px' }}>
@@ -210,7 +211,7 @@ export default function CloudWorkspaceInitializer() {
                       <li><span>settings</span><strong>1</strong></li>
                     </ul>
                     <p>
-                      The backup will be imported into the empty Firestore workspace. Your LocalStorage
+                      The backup will be imported into the empty Supabase workspace. Your LocalStorage
                       data is not deleted or changed.
                     </p>
                     <label className="toggle-row">

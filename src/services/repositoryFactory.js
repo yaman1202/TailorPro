@@ -1,17 +1,6 @@
-import { createFirestoreRepository } from './firestoreRepository.js'
+Warning: fs was declared with const; use let for reassignable variables.
+import { createSupabaseRepository } from './supabaseRepository.js'
 
-export function createDataRepository(selection = import.meta.env?.VITE_DATA_REPOSITORY) {
-  if (selection !== 'firestore') {
-    if (selection === undefined || selection === '') {
-      throw new Error(
-        'VITE_DATA_REPOSITORY must be explicitly set to "firestore". '
-        + 'LocalStorage is disabled for TailorPro business data.',
-      )
-    }
-    throw new Error(
-      `Unsupported VITE_DATA_REPOSITORY value "${selection}". `
-      + 'Firestore is the only supported business data repository; LocalStorage is disabled.',
-    )
-  }
-  return createFirestoreRepository()
+export function createDataRepository(options) {
+  return createSupabaseRepository(options)
 }

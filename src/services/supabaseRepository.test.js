@@ -1,0 +1,114 @@
+Warning: fs was declared with const; use let for reassignable variables.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { SupabaseRepository } from './supabaseRepository.js'
+
+const businessId = 'b2c0f7f6-a976-4b0c-a4ef-38f900600001'
+const customerUuid = 'b2c0f7f6-a976-4b0c-a4ef-38f900600002'
+const orderUuid = 'b2c0f7f6-a976-4b0c-a4ef-38f900600003'
+const owner = { id: 'owner-auth-1' }
+
+function makeClient(rows = {}, onRpc = async () => ({ data: { business_id: businessId, revision: 1 }, error: null })) {
+  return {
+    auth: { getUser: async () => ({ data: { user: owner }, error: null }) },
+    from(table) {
+      let filters = {}
+      const response = rows[table] || []
+      const query = {
+        select() { return this },
+        eq(key, value) { filters[key] = value; return this },
+        order() { return this },
+        maybeSingle() {
+          return Promise.resolve({
+            data: response.find((row) => Object.entries(filters).every(([key, value]) => row[key] === value)) || null,
+            error: null,
+          })
+        },
+        then(resolve, reject) {
+          const result = response.filter((row) => Object.entries(filters).every(([key, value]) => row[key] === value))
+          return Promise.resolve({ data: result, error: null }).then(resolve, reject)
+        },
+      }
+      return query
+    },
+    rpc(name, payload) { return onRpc(name, payload) },
+  }
+}
+
+function workspaceRows() {
+  return {
+    tailorpro_businesses: [{ id: businessId, revision: 4, owner_uid: owner.id }],
+    tailorpro_customers: [{
+      business_id: businessId, id: customerUuid, legacy_id: 'customer-legacy',
+      name: 'Asha Rao', phone: '9876543210', email: 'asha@example.com', archived: false,
+    }],
+    tailorpro_measurements: [],
+    tailorpro_orders: [{
+      business_id: businessId, id: orderUuid, legacy_id: 'TP-2401',
+      customer_id: customerUuid, customer: 'Asha Rao', garment: 'Kurta', tailor: '',
+      due_date: '2026-12-12', amount: '2400.00', advance: '400.00', status: 'New',
+      order_date: '2026-12-05', measurement_id: null, quantity: '2',
+      fabric_details: 'Cotton', remarks: 'Blue thread',
+    }],
+    tailorpro_order_items: [{
+      business_id: businessId, order_id: orderUuid, position: 1, garment: 'Kurta',
+      quantity: '2', fabric_details: 'Cotton', remarks: 'Blue thread', measurement_id: null,
+    }],
+    tailorpro_order_measurement_photos: [],
+    tailorpro_payments: [{
+      business_id: businessId, id: 'payment-uuid', legacy_id: 'payment-legacy',
+      order_id: orderUuid, customer: 'Asha Rao', payment_date: '2026-12-05',
+      amount: '400.00', method: 'UPI', type: 'Advance',
+    }],
+    tailorpro_staff: [],
+    tailorpro_inventory: [],
+    tailorpro_business_settings: [{
+      business_id: businessId, business_name: 'Asha Tailors', owner: 'Asha Rao',
+      email: 'asha@example.com', phone: '9876543210', address: '', currency: 'INR',
+      reminders: true, low_stock_alerts: true,
+    }],
+  }
+}
+
+test('Supabase UUID relations map back to stable TailorPro legacy IDs', async () => {
+  const repository = new SupabaseRepository({ clientProvider: () => makeClient(workspaceRows()) })
+
+  const result = await repository.load()
+
+  assert.equal(result.status, 'ready')
+  assert.equal(result.revision, 4)
+  assert.equal(result.data.customers[0].id, 'customer-legacy')
+  assert.equal(result.data.orders[0].id, 'TP-2401')
+  assert.equal(result.data.orders[0].customerId, 'customer-legacy')
+  assert.equal(result.data.orders[0].items[0].quantity, 2)
+  assert.equal(result.data.payments[0].orderId, 'TP-2401')
+  assert.equal(result.data.settings.currency, 'INR')
+})
+
+test('workspace writes use the owner-checked atomic RPC and revision', async () => {
+  let rpcCall
+  const client = makeClient({}, async (name, payload) => {
+    rpcCall = { name, payload }
+    return { data: { business_id: businessId, revision: 9 }, error: null }
+  })
+  const repository = new SupabaseRepository({ clientProvider: () => client, workspaceBusinessId: businessId })
+  const workspace = { customers: [], measurements: [], orders: [], payments: [], staff: [], inventory: [], settings: {} }
+
+  const revision = await repository.saveWorkspace(workspace, 8)
+
+  assert.equal(revision, 9)
+  assert.equal(rpcCall.name, 'tailorpro_save_workspace')
+  assert.equal(rpcCall.payload.p_business_id, businessId)
+  assert.equal(rpcCall.payload.p_expected_revision, 8)
+  assert.equal(rpcCall.payload.p_workspace, workspace)
+  assert.equal(rpcCall.payload.p_owner_uid, null)
+  assert.equal(rpcCall.payload.p_import_mode, false)
+})
+
+test('unauthenticated workspace loading is rejected before database reads', async () => {
+  const repository = new SupabaseRepository({
+    clientProvider: () => ({ auth: { getUser: async () => ({ data: { user: null }, error: null }) } }),
+  })
+
+  await assert.rejects(repository.load(), /Sign in to your Supabase owner account/)
+})

@@ -1,3 +1,4 @@
+Warning: fs was declared with const; use let for reassignable variables.
 import { useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import {
@@ -19,7 +20,7 @@ import {
 import useAppData from '../services/useAppData.jsx'
 import useAuth from '../services/useAuth.jsx'
 import { isActiveOrder } from '../services/orderWorkflow.js'
-import { getAuthErrorMessage } from '../services/firebase/authHelpers.js'
+import { getAuthErrorMessage } from '../services/authService.js'
 
 const sections = [
   {

@@ -1,3 +1,4 @@
+Warning: fs was declared with const; use let for reassignable variables.
 import { getLocalDateKey } from './formatters.js'
 
 export const orderStatuses = ['New', 'Confirmed', 'Assigned', 'Stitching', 'Quality Check', 'Ready', 'Completed', 'Cancelled']
@@ -61,7 +62,7 @@ export async function attachMeasurementPhotoToOrder({
       photo,
       photoAttached: false,
       uncertain: true,
-      error: `The order is saved, but TailorPro could not confirm whether its photo was linked. Retry safely; the same uploaded file will be reused. ${errorMessage(updateError || error, 'The link status could not be checked.')}`,
+      error: `The order is saved, but TailorPro could not confirm whether its photo was linked. Retry safely; the same private object will be reused at ${photo.path}. ${errorMessage(updateError || error, 'The link status could not be checked.')}`,
     }
   }
   if (currentOrder?.measurementPhoto?.path === photo.path) {
@@ -76,7 +77,7 @@ export async function attachMeasurementPhotoToOrder({
   }
   const updateMessage = errorMessage(updateError, 'TailorPro could not save the photo metadata.')
   const cleanupMessage = cleanupError
-    ? ` The uploaded file could not be removed yet; retrying will reuse the same file. ${errorMessage(cleanupError, '')}`
+    ? ` The uploaded file could not be removed yet; its private object remains at ${photo.path}. Retry to reuse it or remove it after confirming the link status. ${errorMessage(cleanupError, '')}`
     : ''
   return {
     order: currentOrder || null,

@@ -126,10 +126,16 @@ export function AppProvider({ children, repository: providedRepository }) {
 
       if (orderBeingDeleted?.measurementPhoto?.path) {
         try {
-          const { deleteOrderMeasurementPhoto } = await import('./orderMeasurementPhotos.js')
+          const { deleteOrderMeasurementPhoto } = await import('./firebase/orderMeasurementPhotos.js')
           await deleteOrderMeasurementPhoto(orderBeingDeleted.measurementPhoto.path)
         } catch (cleanupError) {
-          console.error('Order was deleted, but its measurement photo could not be removed from file storage:', cleanupError)
+          setStorageState({
+            status: 'operation-error',
+            error: `Order ${id} was deleted, but its measurement photo remains in private Firebase Storage at ${orderBeingDeleted.measurementPhoto.path}. Owner cleanup is required. ${cleanupError.message || ''}`.trim(),
+            errorType: 'storage-cleanup',
+            operation: 'delete photo cleanup',
+            raw: null,
+          })
         }
       }
       return true

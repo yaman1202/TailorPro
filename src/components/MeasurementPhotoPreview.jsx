@@ -6,7 +6,7 @@ export default function MeasurementPhotoPreview({ photo }) {
   useEffect(() => {
     let active = true
     let objectUrl = ''
-    import('../services/orderMeasurementPhotos.js')
+    import('../services/firebase/orderMeasurementPhotos.js')
       .then(({ getOrderMeasurementPhotoBlob }) => getOrderMeasurementPhotoBlob(photo.path))
       .then((blob) => {
         objectUrl = URL.createObjectURL(blob)

@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf'
 import { getOrderBalance, getPaidForOrder } from './orderAccounting.js'
+import { getCurrencyLocale } from './formatters.js'
 
 const PAGE = { width: 210, height: 297, margin: 14, footer: 14 }
 const COLORS = {
@@ -11,9 +12,10 @@ const COLORS = {
   white: [255, 255, 255],
 }
 
-function money(value) {
+function money(value, currency = 'INR') {
   const amount = Number(value)
-  return 'INR ' + new Intl.NumberFormat('en-IN', {
+  const code = ['INR', 'USD', 'GBP', 'EUR'].includes(currency) ? currency : 'INR'
+  return code + ' ' + new Intl.NumberFormat(getCurrencyLocale(code), {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(Number.isFinite(amount) ? amount : 0)
@@ -79,7 +81,7 @@ export async function downloadOrderPdf({
   payments = [],
   measurements = [],
   generatedAt = new Date(),
-  loadPhoto = (path) => import('./orderMeasurementPhotos.js')
+  loadPhoto = (path) => import('./firebase/orderMeasurementPhotos.js')
     .then(({ getOrderMeasurementPhotoBlob }) => getOrderMeasurementPhotoBlob(path)),
   savePdf = (document, filename) => document.save(filename),
 }) {
@@ -146,6 +148,34 @@ export async function downloadOrderPdf({
     y += 3
   }
 
+  function fieldPair(left, right) {
+    const columns = [
+      { field: left, x: PAGE.margin, width: 82 },
+      { field: right, x: 108, width: 85 },
+    ].map(({ field: [label, value], x, width: columnWidth }) => ({
+      label,
+      value: value === undefined || value === null || value === '' ? 'Not provided' : String(value),
+      x,
+      width: columnWidth,
+    }))
+    const lineHeight = 4.4
+    const contentLines = columns.map((column) => pdf.splitTextToSize(column.value, column.width))
+    const rowHeight = Math.max(...contentLines.map((lines) => lines.length)) * lineHeight + 7
+    pageBreak(rowHeight)
+
+    columns.forEach((column, index) => {
+      pdf.setFont('helvetica', 'bold')
+      pdf.setFontSize(8)
+      pdf.setTextColor(...COLORS.muted)
+      pdf.text(column.label, column.x, y)
+      pdf.setFont('helvetica', 'normal')
+      pdf.setFontSize(9)
+      pdf.setTextColor(...COLORS.ink)
+      pdf.text(contentLines[index], column.x, y + 4)
+    })
+    y += rowHeight
+  }
+
   function tableHeader(columns) {
     pageBreak(12)
     pdf.setFillColor(...COLORS.green)
@@ -192,14 +222,12 @@ export async function downloadOrderPdf({
   y = 51
 
   section('Order details')
-  field('Order number', order.id, { width: 82 })
-  field('Created', dateText(order.createdAt), { x: 108, width: 85 })
-  field('Current status', order.status, { width: 82 })
-  field('Delivery date', dateText(order.dueDate), { x: 108, width: 85 })
+  fieldPair(['Order number', order.id], ['Created', dateText(order.createdAt)])
+  fieldPair(['Current status', order.status], ['Delivery date', dateText(order.dueDate)])
 
   section('Customer details')
-  field('Customer name', customer?.name || order.customer, { width: 82 })
-  field('Phone number', customer?.phone, { x: 108, width: 85 })
+  fieldPair(['Customer name', customer?.name || order.customer], ['Phone number', customer?.phone])
+  field('Email', customer?.email)
   field('Address', [customer?.address, customer?.city].filter(Boolean).join(', '), { width: width - PAGE.margin * 2 })
 
   section('Garments and fabric')
@@ -221,7 +249,11 @@ export async function downloadOrderPdf({
     const widths = [60, 15, 48, 28]
     const lines = values.map((value, index) => pdf.splitTextToSize(value, widths[index]))
     const rowHeight = Math.max(8, ...lines.map((part) => part.length * 3.7 + 3))
-    pageBreak(rowHeight + 2)
+    if (y + rowHeight + 2 > bottom) {
+      pdf.addPage()
+      y = PAGE.margin
+      tableHeader(itemColumns)
+    }
     pdf.setDrawColor(...COLORS.line)
     pdf.line(PAGE.margin, y + rowHeight - 1, width - PAGE.margin, y + rowHeight - 1)
     pdf.setFont('helvetica', 'normal')
@@ -274,28 +306,32 @@ export async function downloadOrderPdf({
   }
 
   section('Payment details')
-  field('Total order amount', money(order.amount), { width: 82 })
-  field('Advance payment', money(order.advance || 0), { x: 108, width: 85 })
-  field('Total amount paid', money(paid), { width: 82 })
-  field('Remaining balance', money(remaining), { x: 108, width: 85 })
+  const currency = settings?.currency || 'INR'
+  fieldPair(['Total order amount', money(order.amount, currency)], ['Advance payment', money(order.advance || 0, currency)])
+  fieldPair(['Total amount paid', money(paid, currency)], ['Remaining balance', money(remaining, currency)])
   const paymentStatus = order.status === 'Cancelled'
     ? 'Cancelled'
     : remaining <= 0 ? 'Paid in full' : paid > 0 ? 'Partially paid' : 'Unpaid'
   field('Payment status', paymentStatus)
   if (orderPayments.length) {
-    tableHeader([
+    const paymentColumns = [
       { label: 'DATE', x: PAGE.margin + 3 },
       { label: 'TYPE / METHOD', x: 63 },
       { label: 'AMOUNT', x: width - PAGE.margin - 3 },
-    ])
+    ]
+    tableHeader(paymentColumns)
     for (const payment of orderPayments) {
-      pageBreak(8)
+      if (y + 8 > bottom) {
+        pdf.addPage()
+        y = PAGE.margin
+        tableHeader(paymentColumns)
+      }
       pdf.setFont('helvetica', 'normal')
       pdf.setFontSize(8)
       pdf.setTextColor(...COLORS.ink)
       pdf.text(dateText(payment.date), PAGE.margin + 3, y)
       pdf.text(payment.type + ' · ' + payment.method, 63, y)
-      pdf.text(money(payment.amount), width - PAGE.margin - 3, y, { align: 'right' })
+      pdf.text(money(payment.amount, currency), width - PAGE.margin - 3, y, { align: 'right' })
       y += 6
     }
   } else {

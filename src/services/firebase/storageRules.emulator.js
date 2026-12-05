@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { after, before, beforeEach, test } from 'node:test'
 import { assertFails, assertSucceeds, initializeTestEnvironment } from '@firebase/rules-unit-testing'
 import { deleteDoc, doc, setDoc } from 'firebase/firestore'
-import { getBytes, getMetadata, ref, uploadBytes } from 'firebase/storage'
+import { deleteObject, getBytes, getMetadata, ref, uploadBytes } from 'firebase/storage'
 import { FirestoreRepository } from '../firestoreRepository.js'
 
 const PROJECT_ID = 'demo-tailorpro-rules'
@@ -56,6 +56,30 @@ test('the business owner can upload and read an order measurement photo', async 
   const metadata = await assertSucceeds(getMetadata(fileRef))
   assert.equal(metadata.size, imageBytes.length)
   assert.equal(metadata.contentType, 'image/jpeg')
+})
+
+test('deleting one order photo leaves every other order photo intact', async () => {
+  const storage = testEnvironment.authenticatedContext(OWNER_UID).storage()
+  const firstOrderPhoto = ref(storage, OBJECT_PATH)
+  const secondOrderId = 'ORDER-TEST-2'
+  const secondOrderPhoto = ref(storage, OBJECT_PATH.replace(ORDER_ID, secondOrderId).replace('measurement-test-1', 'measurement-test-2'))
+
+  await testEnvironment.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'businesses', BUSINESS_ID, 'orders', secondOrderId), { id: secondOrderId })
+  })
+  await assertSucceeds(uploadBytes(firstOrderPhoto, imageBytes, {
+    contentType: 'image/jpeg',
+    customMetadata: { orderId: ORDER_ID, uploadedBy: OWNER_UID },
+  }))
+  await assertSucceeds(uploadBytes(secondOrderPhoto, imageBytes, {
+    contentType: 'image/jpeg',
+    customMetadata: { orderId: secondOrderId, uploadedBy: OWNER_UID },
+  }))
+
+  await assertSucceeds(deleteObject(firstOrderPhoto))
+  await assert.rejects(getBytes(firstOrderPhoto), (error) => error.code === 'storage/object-not-found')
+  const remainingPhoto = await assertSucceeds(getBytes(secondOrderPhoto))
+  assert.deepEqual([...new Uint8Array(remainingPhoto)], [...imageBytes])
 })
 
 test('an unauthenticated user cannot upload a measurement photo', async () => {

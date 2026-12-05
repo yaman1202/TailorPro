@@ -35,12 +35,12 @@ function createPhotoUploadId() {
 }
 
 async function uploadOrderPhoto(values) {
-  const { uploadOrderMeasurementPhoto } = await import('../services/orderMeasurementPhotos.js')
+  const { uploadOrderMeasurementPhoto } = await import('../services/firebase/orderMeasurementPhotos.js')
   return uploadOrderMeasurementPhoto(values)
 }
 
 async function deleteOrderPhoto(path) {
-  const { deleteOrderMeasurementPhoto } = await import('../services/orderMeasurementPhotos.js')
+  const { deleteOrderMeasurementPhoto } = await import('../services/firebase/orderMeasurementPhotos.js')
   return deleteOrderMeasurementPhoto(path)
 }
 
@@ -156,6 +156,8 @@ export default function OrderFormModal({ editing = null, presetCustomer = null, 
   }
 
   const closeModal = () => {
+    if (savedOrder && !savedOrder.measurementPhoto?.path
+      && !window.confirm(`Order ${savedOrder.id} is saved, but its selected measurement photo is not attached. Close without the photo?`)) return
     if (savedOrder && savedOrderCustomer) onSuccess?.(savedOrder, savedOrderCustomer)
     onClose()
   }
@@ -830,7 +832,7 @@ export default function OrderFormModal({ editing = null, presetCustomer = null, 
                     <span>{measurementPhoto.name}</span>
                     <small>{(measurementPhoto.size / 1024 / 1024).toFixed(2)} MB</small>
                   </div>
-                  <button type="button" className="icon-button" aria-label="Remove selected measurement photo" onClick={() => setMeasurementPhoto(null)}><X size={15} /></button>
+                  <button type="button" className="icon-button" aria-label="Remove selected measurement photo" disabled={Boolean(savedOrder && !savedOrder.measurementPhoto?.path)} onClick={() => setMeasurementPhoto(null)}><X size={15} /></button>
                 </div>
               )}
               {measurementPhotoError && <p className="customer-feedback customer-feedback-error" role="alert">{measurementPhotoError}</p>}

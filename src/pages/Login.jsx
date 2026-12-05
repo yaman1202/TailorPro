@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowRight, LockKeyhole, Scissors } from 'lucide-react'
-import { getAuthErrorMessage, isUnknownResetEmail } from '../services/authService.js'
+import { getAuthErrorMessage, isUnknownResetEmail } from '../services/firebase/authHelpers.js'
 import useAuth from '../services/useAuth.jsx'
 
 export default function Login() {

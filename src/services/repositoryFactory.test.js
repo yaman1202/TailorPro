@@ -7,7 +7,7 @@ import { createDataRepository } from './repositoryFactory.js'
 test('missing repository selection blocks repository creation', () => {
   assert.throws(
     () => createDataRepository(undefined),
-    /VITE_DATA_REPOSITORY must be explicitly set to "firestore" or "supabase".*LocalStorage is disabled/i,
+    /VITE_DATA_REPOSITORY must be explicitly set to "firestore".*LocalStorage is disabled/i,
   )
 })
 
@@ -20,14 +20,14 @@ test('explicit Firestore selection creates the Firestore repository', () => {
 test('LocalStorage selection is rejected instead of activating local persistence', () => {
   assert.throws(
     () => createDataRepository('localStorage'),
-    /Supabase and Firestore are the only supported business data repositories; LocalStorage is disabled/i,
+    /Firestore is the only supported business data repository; LocalStorage is disabled/i,
   )
 })
 
 test('invalid repository selection throws a clear configuration error', () => {
   assert.throws(
     () => createDataRepository('remote'),
-    /Unsupported VITE_DATA_REPOSITORY value "remote".*Supabase and Firestore are the only supported/i,
+    /Unsupported VITE_DATA_REPOSITORY value "remote".*Firestore is the only supported/i,
   )
 })
 

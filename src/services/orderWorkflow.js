@@ -1,4 +1,3 @@
-Warning: fs was declared with const; use let for reassignable variables.
 import { getLocalDateKey } from './formatters.js'
 
 export const orderStatuses = ['New', 'Confirmed', 'Assigned', 'Stitching', 'Quality Check', 'Ready', 'Completed', 'Cancelled']

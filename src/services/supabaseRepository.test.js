@@ -1,4 +1,3 @@
-Warning: fs was declared with const; use let for reassignable variables.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { SupabaseRepository } from './supabaseRepository.js'

@@ -1,4 +1,3 @@
-Warning: fs was declared with const; use let for reassignable variables.
 import { createBackup } from './backupService.js'
 import { canAcceptPayment, getPaidForOrder, paymentMethods } from './orderAccounting.js'
 import { getLocalDateKey } from './formatters.js'

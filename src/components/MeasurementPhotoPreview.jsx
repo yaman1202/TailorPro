@@ -1,4 +1,3 @@
-Warning: fs was declared with const; use let for reassignable variables.
 import { useEffect, useState } from 'react'
 
 export default function MeasurementPhotoPreview({ photo }) {

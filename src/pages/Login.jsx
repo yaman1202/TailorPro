@@ -1,4 +1,3 @@
-Warning: fs was declared with const; use let for reassignable variables.
 import { useState } from 'react'
 import { ArrowRight, LockKeyhole, Scissors } from 'lucide-react'
 import { getAuthErrorMessage, isUnknownResetEmail } from '../services/authService.js'

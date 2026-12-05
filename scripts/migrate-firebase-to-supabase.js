@@ -1,4 +1,3 @@
-Warning: fs was declared with const; use let for reassignable variables.
 import { applicationDefault, getApps, initializeApp } from 'firebase-admin/app'
 import { getFirestore } from 'firebase-admin/firestore'
 import { getStorage } from 'firebase-admin/storage'

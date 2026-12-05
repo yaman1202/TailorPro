@@ -1,4 +1,3 @@
-Warning: fs was declared with const; use let for reassignable variables.
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { getAuthErrorMessage } from '../services/authService.js'
 import useAuth from '../services/useAuth.jsx'

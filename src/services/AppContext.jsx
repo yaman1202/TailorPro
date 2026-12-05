@@ -1,4 +1,3 @@
-Warning: fs was declared with const; use let for reassignable variables.
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AppDataContext } from './appDataContext.js'
 import { assertDataRepository } from './dataRepository.js'

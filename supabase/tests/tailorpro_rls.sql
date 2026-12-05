@@ -1,4 +1,3 @@
-Warning: fs was declared with const; use let for reassignable variables.
 begin;
 
 create extension if not exists pgtap with schema extensions;

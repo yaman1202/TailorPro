@@ -1,4 +1,3 @@
-Warning: fs was declared with const; use let for reassignable variables.
 import { useEffect, useMemo, useState } from 'react'
 import { Camera, ImagePlus, Plus, Ruler, Trash2, UserCheck, X } from 'lucide-react'
 import useAppData from '../services/useAppData.jsx'

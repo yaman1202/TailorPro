@@ -1,4 +1,3 @@
-Warning: fs was declared with const; use let for reassignable variables.
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import DashboardLayout from './layouts/DashboardLayout.jsx'
 import { AppProvider } from './services/AppContext.jsx'

@@ -1,4 +1,3 @@
-Warning: fs was declared with const; use let for reassignable variables.
 import { jsPDF } from 'jspdf'
 import { getOrderBalance, getPaidForOrder } from './orderAccounting.js'
 import { getCurrencyLocale } from './formatters.js'

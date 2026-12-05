@@ -1,4 +1,3 @@
-Warning: fs was declared with const; use let for reassignable variables.
 import { useRef, useState } from 'react'
 import { Check, Store, Upload } from 'lucide-react'
 import { Button, FormField, Select } from './UI.jsx'

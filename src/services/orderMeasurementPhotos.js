@@ -1,4 +1,3 @@
-Warning: fs was declared with const; use let for reassignable variables.
 import { getSupabaseClient } from './supabaseClient.js'
 
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024

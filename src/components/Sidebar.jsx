@@ -1,4 +1,3 @@
-Warning: fs was declared with const; use let for reassignable variables.
 import { useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import {

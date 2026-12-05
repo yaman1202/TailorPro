@@ -1,4 +1,3 @@
-Warning: fs was declared with const; use let for reassignable variables.
 -- Production schema for the Supabase-only TailorPro application.
 -- UUID-backed Supabase schema for the active TailorPro application.
 

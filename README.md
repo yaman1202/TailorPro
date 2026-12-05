@@ -1,4 +1,3 @@
-Warning: fs was declared with const; use let for reassignable variables.
 # TailorPro
 
 TailorPro is an owner-only tailoring business app. The active application uses Supabase Auth, PostgreSQL, private Supabase Storage, and row-level security. The production app does not import Firebase. Firebase SDKs and rules remain in development/rollback files until Supabase is validated; they are not production dependencies.

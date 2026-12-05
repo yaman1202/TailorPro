@@ -1,4 +1,3 @@
-Warning: fs was declared with const; use let for reassignable variables.
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createOrderMeasurementPhotoService } from './orderMeasurementPhotos.js'

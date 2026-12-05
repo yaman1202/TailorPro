@@ -125,7 +125,8 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'id', 'customerId', 'customer', 'garment', 'tailor', 'dueDate',
-          'amount', 'advance', 'status', 'createdAt', 'paidMinorUnits', 'paymentCount', 'measurementId', 'measurementPhoto'
+          'amount', 'advance', 'status', 'createdAt', 'paidMinorUnits', 'paymentCount', 'measurementId', 'measurementPhoto',
+          'quantity', 'fabricDetails', 'remarks', 'items'
         ])
         && validText(data.customerId)
         && customerExistsAfter(businessId, data.customerId)
@@ -147,6 +148,10 @@ service cloud.firestore {
         && data.paymentCount is int
         && data.paymentCount >= 0
         && data.paidMinorUnits <= toMinor(data.amount)
+        && (!('quantity' in data) || ((data.quantity is int || data.quantity is float) && data.quantity > 0))
+        && (!('fabricDetails' in data) || data.fabricDetails is string)
+        && (!('remarks' in data) || data.remarks is string)
+        && (!('items' in data) || (data.items is list && data.items.size() <= 20))
         && (!('measurementId' in data)
           || (validText(data.measurementId)
             && measurementBelongsToCustomer(businessId, data.measurementId, data.customerId)))

@@ -126,10 +126,10 @@ export function AppProvider({ children, repository: providedRepository }) {
 
       if (orderBeingDeleted?.measurementPhoto?.path) {
         try {
-          const { deleteOrderMeasurementPhoto } = await import('./firebase/orderMeasurementPhotos.js')
+          const { deleteOrderMeasurementPhoto } = await import('./orderMeasurementPhotos.js')
           await deleteOrderMeasurementPhoto(orderBeingDeleted.measurementPhoto.path)
         } catch (cleanupError) {
-          console.error('Order was deleted, but its measurement photo could not be removed from Firebase Storage:', cleanupError)
+          console.error('Order was deleted, but its measurement photo could not be removed from file storage:', cleanupError)
         }
       }
       return true

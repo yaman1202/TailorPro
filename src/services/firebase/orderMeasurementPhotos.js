@@ -1,4 +1,4 @@
-import { deleteObject, getBlob, getMetadata, ref, uploadBytes } from 'firebase/storage'
+import { deleteObject, getBlob, getMetadata, getStorage, ref, uploadBytes } from 'firebase/storage'
 import { getAuth } from 'firebase/auth'
 import firebaseApp from './firebaseApp.js'
 import { FIREBASE_BUSINESS_ID } from './firebaseBusinessConfig.js'
@@ -32,7 +32,6 @@ async function getAuthorizedStorage() {
   const auth = getAuth(firebaseApp)
   await auth.authStateReady()
   if (!auth.currentUser) throw new Error('Sign in as the TailorPro owner before uploading measurement photos.')
-  const { getStorage } = await import('firebase/storage')
   return { storage: getStorage(firebaseApp), uid: auth.currentUser.uid }
 }
 

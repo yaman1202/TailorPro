@@ -99,6 +99,23 @@ export function validateOrder(order, { existing, payments = [], isImport = false
   if (!hasText(order.customerId)) errors.push('Order customer is required.')
   if (!hasText(order.customer)) errors.push('Order customer name is required.')
   if (!hasText(order.garment)) errors.push('Order garment is required.')
+  if (order.quantity !== undefined && !numeric(order.quantity, 0.01)) errors.push('Order quantity must be greater than zero.')
+  if (order.fabricDetails !== undefined && typeof order.fabricDetails !== 'string') errors.push('Order fabric details must be text.')
+  if (order.remarks !== undefined && typeof order.remarks !== 'string') errors.push('Order remarks must be text.')
+  if (order.items !== undefined) {
+    if (!Array.isArray(order.items) || order.items.length > 20) {
+      errors.push('Order items must be a list of up to 20 garments.')
+    } else {
+      order.items.forEach((item, index) => {
+        if (!isRecord(item) || !hasText(item.garment) || !numeric(item.quantity, 0.01)) {
+          errors.push('Each order item needs a garment name and a quantity greater than zero.')
+        }
+        if (item && item.fabricDetails !== undefined && typeof item.fabricDetails !== 'string') errors.push('Order item ' + (index + 1) + ' fabric details must be text.')
+        if (item && item.remarks !== undefined && typeof item.remarks !== 'string') errors.push('Order item ' + (index + 1) + ' remarks must be text.')
+        if (item && item.measurementId != null && !hasText(item.measurementId)) errors.push('Order item ' + (index + 1) + ' measurement profile reference must be text.')
+      })
+    }
+  }
   if (order.measurementId != null && !hasText(order.measurementId)) errors.push('Order measurement profile reference must be text.')
   if (order.measurementPhoto != null && (!order.measurementPhoto || typeof order.measurementPhoto !== 'object' || Array.isArray(order.measurementPhoto))) errors.push('Order measurement photo metadata must be an object.')
   if (order.measurementPhoto != null) {

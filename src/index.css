@@ -1667,6 +1667,29 @@ textarea:focus-visible,
   gap: 5px;
 }
 
+.order-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.measurement-upload-progress {
+  display: grid;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.measurement-upload-progress progress {
+  width: 100%;
+  height: 5px;
+  accent-color: var(--green);
+}
+
+.order-photo-current {
+  margin-top: 12px;
+}
+
 .row-actions button,
 .row-actions a {
   display: inline-grid;

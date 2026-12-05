@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { getOrderMeasurementPhotoBlob } from '../services/firebase/orderMeasurementPhotos.js'
 
 export default function MeasurementPhotoPreview({ photo }) {
   const [result, setResult] = useState({ path: '', url: '', error: '' })
@@ -7,7 +6,8 @@ export default function MeasurementPhotoPreview({ photo }) {
   useEffect(() => {
     let active = true
     let objectUrl = ''
-    getOrderMeasurementPhotoBlob(photo.path)
+    import('../services/orderMeasurementPhotos.js')
+      .then(({ getOrderMeasurementPhotoBlob }) => getOrderMeasurementPhotoBlob(photo.path))
       .then((blob) => {
         objectUrl = URL.createObjectURL(blob)
         if (active) setResult({ path: photo.path, url: objectUrl, error: '' })
@@ -18,7 +18,7 @@ export default function MeasurementPhotoPreview({ photo }) {
           setResult({
             path: photo.path,
             url: '',
-            error: 'The measurement photo could not be loaded. Check Firebase Storage access.',
+            error: 'The measurement photo could not be loaded. Check the configured Storage bucket and owner access.',
           })
         }
       })

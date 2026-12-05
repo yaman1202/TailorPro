@@ -8,12 +8,15 @@
     "build": "vite build",
     "lint": "eslint .",
     "test": "node --test",
+    "migrate:firebase-to-supabase": "node --env-file=.env.local scripts/migrate-firebase-to-supabase.js",
     "test:firestore-rules": "firebase emulators:exec --project demo-tailorpro-rules --only firestore \"node --test src/services/firebase/firestoreRules.emulator.js && node --test src/services/firebase/firestoreRepository.emulator.js\"",
     "preview": "vite preview",
     "test:storage-rules": "firebase emulators:exec --project demo-tailorpro-rules --only firestore,storage \"node --test src/services/firebase/storageRules.emulator.js\""
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "firebase": "^13.1.0",
+    "jspdf": "^4.2.1",
     "lucide-react": "^1.65.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -28,6 +31,7 @@
     "eslint": "^10.13.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.7",
+    "firebase-admin": "^14.5.1",
     "firebase-tools": "^15.34.2",
     "globals": "^17.13.0",
     "vite": "^8.3.5"

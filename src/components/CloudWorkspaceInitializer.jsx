@@ -4,6 +4,7 @@ import { Button, FormField, Select } from './UI.jsx'
 import useAppData from '../services/useAppData.jsx'
 import { previewBackup } from '../services/backupService.js'
 import { validateSettings } from '../services/validation.js'
+import { usesSupabase } from '../services/authService.js'
 
 const defaultProfile = {
   businessName: '',
@@ -97,7 +98,7 @@ export default function CloudWorkspaceInitializer() {
         <span className="eyebrow">TAILORPRO CLOUD WORKSPACE</span>
         <h1>Initialize your studio</h1>
         <p>
-          This Firestore workspace is empty. Set up a fresh studio profile to get started immediately,
+          This {usesSupabase() ? 'Supabase' : 'Firestore'} workspace is empty. Set up a fresh studio profile to get started immediately,
           or import a validated TailorPro JSON backup.
         </p>
 
@@ -210,7 +211,7 @@ export default function CloudWorkspaceInitializer() {
                       <li><span>settings</span><strong>1</strong></li>
                     </ul>
                     <p>
-                      The backup will be imported into the empty Firestore workspace. Your LocalStorage
+                      The backup will be imported into the empty {usesSupabase() ? 'Supabase' : 'Firestore'} workspace. Your LocalStorage
                       data is not deleted or changed.
                     </p>
                     <label className="toggle-row">

@@ -289,7 +289,7 @@ function assertBackupFields(data) {
   const allowedFields = {
     customers: ['id', 'name', 'phone', 'email', 'address', 'city', 'joined', 'archived'],
     measurements: ['id', 'customerId', 'customer', 'garment', 'date', 'version', 'unit', 'values'],
-    orders: ['id', 'customerId', 'customer', 'garment', 'measurementId', 'tailor', 'dueDate', 'amount', 'advance', 'status', 'createdAt', 'measurementPhoto'],
+    orders: ['id', 'customerId', 'customer', 'garment', 'measurementId', 'tailor', 'dueDate', 'amount', 'advance', 'status', 'createdAt', 'measurementPhoto', 'quantity', 'fabricDetails', 'remarks', 'items'],
     payments: ['id', 'orderId', 'customer', 'date', 'amount', 'method', 'type'],
     staff: ['id', 'name', 'role', 'phone', 'email', 'active'],
     inventory: ['id', 'name', 'category', 'sku', 'quantity', 'unit', 'reorderAt', 'price'],

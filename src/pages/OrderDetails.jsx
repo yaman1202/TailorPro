@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, CalendarDays, Check, CircleDollarSign, Image as ImageIcon, Scissors, UserRound } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Check, CircleDollarSign, Download, Image as ImageIcon, Scissors, UserRound } from 'lucide-react'
 import useAppData from '../services/useAppData.jsx'
 import { formatCurrency } from '../services/formatters.js'
 import { getOrderBalance, getPaidForOrder } from '../services/orderAccounting.js'
@@ -12,9 +12,11 @@ import MeasurementPhotoPreview from '../components/MeasurementPhotoPreview.jsx'
 export default function OrderDetails() {
   const { orderId } = useParams()
   const navigate = useNavigate()
-  const { orders, payments, transitionOrder, completeOrderWithPayment, measurements, settings } = useAppData()
+  const { orders, customers, payments, transitionOrder, completeOrderWithPayment, measurements, settings } = useAppData()
   const [completionOpen, setCompletionOpen] = useState(false)
   const [completingOrder, setCompletingOrder] = useState(false)
+  const [pdfBusy, setPdfBusy] = useState(false)
+  const [pdfError, setPdfError] = useState('')
   const money = (value) => formatCurrency(value, settings.currency)
   const order = orders.find((item) => item.id === orderId)
 
@@ -35,6 +37,26 @@ export default function OrderDetails() {
   const remaining = getOrderBalance(order, payments)
   const relatedMeasurements = measurements.filter((item) => item.customerId === order.customerId)
   const linkedMeasurement = measurements.find((item) => item.id === order.measurementId)
+
+  const downloadPdf = async () => {
+    if (pdfBusy) return
+    setPdfBusy(true)
+    setPdfError('')
+    try {
+      const { downloadOrderPdf } = await import('../services/orderPdfService.js')
+      await downloadOrderPdf({
+        order,
+        customer: customers.find((item) => item.id === order.customerId),
+        payments,
+        measurements,
+        settings,
+      })
+    } catch (error) {
+      setPdfError(error.message || 'The order PDF could not be generated.')
+    } finally {
+      setPdfBusy(false)
+    }
+  }
 
   const changeStatus = async (nextStatus) => {
     if (nextStatus === 'Completed') {
@@ -65,13 +87,19 @@ export default function OrderDetails() {
         title={order.garment}
         description={`Created ${new Date(`${order.createdAt}T12:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })} · ${order.customer}`}
         action={
-          <Select value={order.status} onChange={(event) => changeStatus(event.target.value)} aria-label="Update order status">
-            {orderStatuses.map((status) => (
-              <option key={status} disabled={!getAllowedOrderStatuses(order).includes(status)}>{status}</option>
-            ))}
-          </Select>
+          <div className="order-header-actions">
+            <Select value={order.status} onChange={(event) => changeStatus(event.target.value)} aria-label="Update order status">
+              {orderStatuses.map((status) => (
+                <option key={status} disabled={!getAllowedOrderStatuses(order).includes(status)}>{status}</option>
+              ))}
+            </Select>
+            <Button type="button" icon={Download} disabled={pdfBusy} onClick={downloadPdf}>
+              {pdfBusy ? 'Preparing PDF…' : 'Download Order PDF'}
+            </Button>
+          </div>
         }
       />
+      {pdfError && <p className="customer-feedback customer-feedback-error customer-feedback-inline" role="alert">{pdfError}</p>}
 
       <div className="detail-grid">
         <div className="detail-main">

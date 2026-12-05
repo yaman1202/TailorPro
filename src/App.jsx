@@ -17,6 +17,7 @@ import StorageRecovery from './components/StorageRecovery.jsx'
 import useAppData from './services/useAppData.jsx'
 import useAuth from './services/useAuth.jsx'
 import CloudWorkspaceInitializer from './components/CloudWorkspaceInitializer.jsx'
+import { usesSupabase } from './services/authService.js'
 
 function WorkspaceDataGate() {
   const { storageState, retryStorageSave, dataReady } = useAppData()
@@ -33,7 +34,7 @@ function WorkspaceDataGate() {
           <span className="eyebrow">TAILORPRO DATA REPOSITORY</span>
           <h1>{storageErrorTitle(storageState.errorType)}</h1>
           <p>{storageState.error}</p>
-          <p>TailorPro did not switch repositories or load sample data. Check your owner sign-in, connection, repository configuration, and Firestore access.</p>
+          <p>TailorPro did not switch repositories or load sample data. Check your owner sign-in, connection, repository configuration, and {usesSupabase() ? 'Supabase access' : 'Firestore access'}.</p>
         </section>
       </main>
     )
@@ -55,8 +56,8 @@ function WorkspaceDataGate() {
 
 function storageErrorTitle(errorType) {
   if (errorType === 'unauthenticated') return 'Owner sign-in required'
-  if (errorType === 'permission-denied') return 'Firestore access denied'
-  if (errorType === 'network') return 'Firestore connection unavailable'
+  if (errorType === 'permission-denied') return usesSupabase() ? 'Supabase access denied' : 'Firestore access denied'
+  if (errorType === 'network') return usesSupabase() ? 'Supabase connection unavailable' : 'Firestore connection unavailable'
   if (errorType === 'malformed-data') return 'Cloud data needs attention'
   return 'Workspace could not be loaded'
 }

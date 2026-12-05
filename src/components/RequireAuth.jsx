@@ -1,5 +1,5 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
-import { getAuthErrorMessage } from '../services/firebase/authHelpers.js'
+import { getAuthErrorMessage, usesSupabase } from '../services/authService.js'
 import useAuth from '../services/useAuth.jsx'
 
 export default function RequireAuth() {
@@ -11,13 +11,16 @@ export default function RequireAuth() {
   }
 
   if (!authEnabled) {
+    const provider = usesSupabase() ? 'Supabase' : 'Firebase'
     return (
       <main className="auth-loading">
         <section className="storage-recovery-card" role="alert">
           <span className="eyebrow">SECURE OWNER ACCESS</span>
-          <h1>Firebase Authentication is not configured</h1>
-          <p>TailorPro requires Firebase Authentication and Firestore to access business data.</p>
-          <p>Set the required VITE_FIREBASE values and VITE_DATA_REPOSITORY=firestore in .env.local, then restart the app.</p>
+          <h1>{provider} Authentication is not configured</h1>
+          <p>TailorPro requires {provider} Authentication and its configured data repository to access business data.</p>
+          <p>{usesSupabase()
+            ? 'Set VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY and VITE_SUPABASE_BUSINESS_ID in .env.local, then restart the app.'
+            : 'Set the required VITE_FIREBASE values and VITE_DATA_REPOSITORY=firestore in .env.local, then restart the app.'}</p>
         </section>
       </main>
     )

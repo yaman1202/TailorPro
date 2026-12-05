@@ -11,6 +11,7 @@ import {
 import { Button, FormField, Modal, Select } from './UI.jsx'
 import { getMeasurementGarmentsForOrder, measurementFields } from '../data/measurementTemplates.js'
 import { validateEntity } from '../services/validation.js'
+import MeasurementPhotoPreview from './MeasurementPhotoPreview.jsx'
 
 const garments = [
   'Shirt',
@@ -34,12 +35,12 @@ function createPhotoUploadId() {
 }
 
 async function uploadOrderPhoto(values) {
-  const { uploadOrderMeasurementPhoto } = await import('../services/firebase/orderMeasurementPhotos.js')
+  const { uploadOrderMeasurementPhoto } = await import('../services/orderMeasurementPhotos.js')
   return uploadOrderMeasurementPhoto(values)
 }
 
 async function deleteOrderPhoto(path) {
-  const { deleteOrderMeasurementPhoto } = await import('../services/firebase/orderMeasurementPhotos.js')
+  const { deleteOrderMeasurementPhoto } = await import('../services/orderMeasurementPhotos.js')
   return deleteOrderMeasurementPhoto(path)
 }
 
@@ -53,6 +54,9 @@ function getInitialForm(editing, presetCustomer) {
       dueDate: editing.dueDate,
       amount: editing.amount,
       advance: editing.advance,
+      quantity: editing.quantity ?? 1,
+      fabricDetails: editing.fabricDetails || '',
+      remarks: editing.remarks || '',
     }
   }
   return {
@@ -63,6 +67,9 @@ function getInitialForm(editing, presetCustomer) {
     dueDate: '',
     amount: '',
     advance: '',
+    quantity: 1,
+    fabricDetails: '',
+    remarks: '',
   }
 }
 
@@ -83,6 +90,9 @@ export default function OrderFormModal({ editing = null, presetCustomer = null, 
 
   const [orderOperation] = useState(() => ({ id: createOrderId(), createdAt: getLocalDateKey() }))
   const [form, setForm] = useState(() => getInitialForm(editing, presetCustomer))
+  const [additionalItems, setAdditionalItems] = useState(() => (
+    Array.isArray(editing?.items) ? editing.items.slice(1).map((item) => ({ ...item })) : []
+  ))
   const [measurementUnit, setMeasurementUnit] = useState('in')
   const [measurementValues, setMeasurementValues] = useState({})
   const [customFieldName, setCustomFieldName] = useState('')
@@ -226,6 +236,14 @@ export default function OrderFormModal({ editing = null, presetCustomer = null, 
         deletePhoto: deleteOrderPhoto,
       })
       if (retry.photoAttached) {
+        if (savedOrder.measurementPhoto?.path
+          && savedOrder.measurementPhoto.path !== retry.order?.measurementPhoto?.path) {
+          try {
+            await deleteOrderPhoto(savedOrder.measurementPhoto.path)
+          } catch (cleanupError) {
+            console.error('The previous measurement photo could not be removed after replacement:', cleanupError)
+          }
+        }
         onSuccess?.(retry.order, savedOrderCustomer)
         onClose()
       } else {
@@ -308,6 +326,25 @@ export default function OrderFormModal({ editing = null, presetCustomer = null, 
       dueDate: form.dueDate,
       amount: normalizeMoney(form.amount),
       advance: normalizeMoney(form.advance || 0),
+      quantity: Number(form.quantity || 1),
+      fabricDetails: form.fabricDetails.trim(),
+      remarks: form.remarks.trim(),
+      items: [
+        {
+          garment: form.garment,
+          quantity: Number(form.quantity || 1),
+          fabricDetails: form.fabricDetails.trim(),
+          remarks: form.remarks.trim(),
+          ...((newMeasurement?.id || form.measurementId) ? { measurementId: newMeasurement?.id || form.measurementId } : {}),
+        },
+        ...additionalItems.map((item) => ({
+          garment: item.garment,
+          quantity: Number(item.quantity || 1),
+          fabricDetails: String(item.fabricDetails || '').trim(),
+          remarks: String(item.remarks || '').trim(),
+          ...(item.measurementId ? { measurementId: item.measurementId } : {}),
+        })),
+      ],
     }
 
     if (editing) {
@@ -320,6 +357,35 @@ export default function OrderFormModal({ editing = null, presetCustomer = null, 
       const updated = await updateOrder(editing.id, orderValues)
       if (!updated) {
         setOrderFeedback('Order could not be updated. Review any repository error banner and retry.')
+        setSavingOrder(false)
+        return
+      }
+      if (measurementPhoto) {
+        const photoResult = await attachMeasurementPhotoToOrder({
+          orderId: editing.id,
+          file: measurementPhoto,
+          uploadId: measurementPhotoUploadId,
+          uploadPhoto: uploadOrderPhoto,
+          updateOrder,
+          getOrder,
+          deletePhoto: deleteOrderPhoto,
+        })
+        if (!photoResult.photoAttached) {
+          setSavedOrder(updated)
+          setSavedOrderCustomer(targetCustomer)
+          setOrderFeedback('Order details are saved, but the new measurement photo was not attached. Retry the photo upload; the existing photo remains linked until replacement succeeds. ' + photoResult.error)
+          setSavingOrder(false)
+          return
+        }
+        if (editing.measurementPhoto?.path && editing.measurementPhoto.path !== photoResult.order?.measurementPhoto?.path) {
+          try {
+            await deleteOrderPhoto(editing.measurementPhoto.path)
+          } catch (cleanupError) {
+            console.error('The previous measurement photo could not be removed after replacement:', cleanupError)
+          }
+        }
+        onSuccess?.(photoResult.order, targetCustomer)
+        onClose()
         setSavingOrder(false)
         return
       }
@@ -446,7 +512,7 @@ export default function OrderFormModal({ editing = null, presetCustomer = null, 
               <span className="measurement-record-icon"><Camera size={17} /></span>
               <div>
                 <strong>Order {savedOrder.id} is saved</strong>
-                <small>The order and its payment details are already in Firestore. Retry will only upload and attach this photo.</small>
+                <small>The order and its payment details are already saved. Retry will only upload and attach this photo.</small>
               </div>
             </div>
             {measurementPhotoPreview && (
@@ -581,6 +647,131 @@ export default function OrderFormModal({ editing = null, presetCustomer = null, 
             </Select>
           </FormField>
 
+          <FormField label="Quantity">
+            <input
+              type="number"
+              min="1"
+              step="1"
+              required
+              value={form.quantity}
+              onChange={(event) => setForm({ ...form, quantity: event.target.value })}
+            />
+          </FormField>
+
+          <FormField label="Fabric details">
+            <input
+              value={form.fabricDetails}
+              onChange={(event) => setForm({ ...form, fabricDetails: event.target.value })}
+              placeholder="Fabric, colour, or material"
+            />
+          </FormField>
+
+          <FormField label="Special instructions or remarks" className="field-full">
+            <textarea
+              rows="2"
+              value={form.remarks}
+              onChange={(event) => setForm({ ...form, remarks: event.target.value })}
+              placeholder="Optional notes for the workroom"
+            />
+          </FormField>
+
+          <section className="order-inline-measurements field-full">
+            <div className="order-inline-measurements-heading">
+              <span className="measurement-record-icon"><Plus size={17} /></span>
+              <div>
+                <strong>Additional garments</strong>
+                <small>Add other garments to this order. The order total and payment ledger remain shared.</small>
+              </div>
+            </div>
+            {additionalItems.map((item, index) => {
+              const profiles = measurements
+                .filter((profile) => profile.customerId === selectedCustomerId
+                  && getMeasurementGarmentsForOrder(item.garment || '').includes(profile.garment))
+                .sort((left, right) => Number(right.version) - Number(left.version))
+              return (
+                <div className="form-grid" key={item.id || index}>
+                  <FormField label={'Garment ' + (index + 2)}>
+                    <Select
+                      value={item.garment || garments[0]}
+                      onChange={(event) => setAdditionalItems((current) => current.map((entry, itemIndex) => (
+                        itemIndex === index ? { ...entry, garment: event.target.value, measurementId: '' } : entry
+                      )))}
+                    >
+                      {garments.map((garment) => <option key={garment}>{garment}</option>)}
+                    </Select>
+                  </FormField>
+                  <FormField label="Quantity">
+                    <input
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={item.quantity || 1}
+                      onChange={(event) => setAdditionalItems((current) => current.map((entry, itemIndex) => (
+                        itemIndex === index ? { ...entry, quantity: event.target.value } : entry
+                      )))}
+                    />
+                  </FormField>
+                  <FormField label="Fabric details">
+                    <input
+                      value={item.fabricDetails || ''}
+                      onChange={(event) => setAdditionalItems((current) => current.map((entry, itemIndex) => (
+                        itemIndex === index ? { ...entry, fabricDetails: event.target.value } : entry
+                      )))}
+                    />
+                  </FormField>
+                  <FormField label="Measurement profile">
+                    <Select
+                      value={item.measurementId || ''}
+                      onChange={(event) => setAdditionalItems((current) => current.map((entry, itemIndex) => (
+                        itemIndex === index ? { ...entry, measurementId: event.target.value } : entry
+                      )))}
+                    >
+                      <option value="">No profile linked</option>
+                      {profiles.map((profile) => (
+                        <option key={profile.id} value={profile.id}>
+                          Version {profile.version} · {profile.garment} · {profile.unit || 'in'}
+                        </option>
+                      ))}
+                    </Select>
+                  </FormField>
+                  <FormField label="Remarks" className="field-full">
+                    <textarea
+                      rows="2"
+                      value={item.remarks || ''}
+                      onChange={(event) => setAdditionalItems((current) => current.map((entry, itemIndex) => (
+                        itemIndex === index ? { ...entry, remarks: event.target.value } : entry
+                      )))}
+                    />
+                  </FormField>
+                  <div className="field-full">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      icon={Trash2}
+                      onClick={() => setAdditionalItems((current) => current.filter((_, itemIndex) => itemIndex !== index))}
+                    >
+                      Remove garment
+                    </Button>
+                  </div>
+                </div>
+              )
+            })}
+            <Button
+              type="button"
+              variant="secondary"
+              icon={Plus}
+              onClick={() => setAdditionalItems((current) => [...current, {
+                garment: garments[0],
+                quantity: 1,
+                fabricDetails: '',
+                remarks: '',
+                measurementId: '',
+              }])}
+            >
+              Add another garment
+            </Button>
+          </section>
+
           {(editing || activePresetCustomer) && (
             <FormField label="Previous measurement profile">
               <Select value={form.measurementId || ''} onChange={(event) => setForm({ ...form, measurementId: event.target.value })}>
@@ -598,7 +789,7 @@ export default function OrderFormModal({ editing = null, presetCustomer = null, 
           )}
 
 
-          {!editing && (
+          {!savedOrder && (
             <section className="order-inline-measurements order-measurement-photo-section">
               <div className="order-inline-measurements-heading">
                 <span className="measurement-record-icon"><Camera size={17} /></span>
@@ -607,6 +798,12 @@ export default function OrderFormModal({ editing = null, presetCustomer = null, 
                   <small>Take a photo of the handwritten measurements or choose an existing image. Optional, one photo per order.</small>
                 </div>
               </div>
+              {editing?.measurementPhoto?.path && !measurementPhoto && (
+                <div className="order-photo-current">
+                  <p className="field-note">Current photo</p>
+                  <MeasurementPhotoPreview photo={editing.measurementPhoto} />
+                </div>
+              )}
               <input
                 id="order-measurement-camera"
                 className="measurement-photo-input"
@@ -770,12 +967,19 @@ export default function OrderFormModal({ editing = null, presetCustomer = null, 
           </p>
         )}
 
+        {savingOrder && measurementPhoto && (
+          <div className="measurement-upload-progress" role="status" aria-live="polite">
+            <span>Uploading the measurement photo securely…</span>
+            <progress aria-label="Measurement photo upload in progress" />
+          </div>
+        )}
+
         <div className="modal-actions">
           <Button type="button" variant="secondary" disabled={savingOrder || savingCustomer} onClick={closeModal}>
             {savedOrder ? 'Close' : 'Cancel'}
           </Button>
           <Button type="submit" disabled={savingOrder || savingCustomer || (savedOrder && !measurementPhoto)}>
-            {savingOrder ? 'Saving order…' : savedOrder ? 'Retry photo upload' : editing ? 'Save changes' : 'Create order'}
+            {savingOrder ? (measurementPhoto ? 'Saving order and photo…' : 'Saving order…') : savedOrder ? 'Retry photo upload' : editing ? 'Save changes' : 'Create order'}
           </Button>
         </div>
       </form>

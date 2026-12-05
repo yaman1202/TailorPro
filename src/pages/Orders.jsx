@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ChevronDown, Clock3, Coins, Eye, Pencil, Ruler, Scissors, Trash2, TrendingUp } from 'lucide-react'
+import { ChevronDown, Clock3, Coins, Download, Eye, Pencil, Ruler, Scissors, Trash2, TrendingUp } from 'lucide-react'
 import useAppData from '../services/useAppData.jsx'
 import { formatCurrency } from '../services/formatters.js'
 import { getNonCancelledOrderValue, getOrderBalance, getTotalPaid } from '../services/orderAccounting.js'
@@ -15,7 +15,7 @@ import { validateDeletion } from '../services/validation.js'
 const quickStatusChips = ['All status', 'Active orders', 'New', 'Stitching', 'Quality Check', 'Ready', 'Completed']
 
 export default function Orders() {
-  const { orders, measurements, payments, settings, transitionOrder, completeOrderWithPayment, deleteRecord } = useAppData()
+  const { orders, customers, measurements, payments, settings, transitionOrder, completeOrderWithPayment, deleteRecord } = useAppData()
   const money = (value) => formatCurrency(value, settings.currency)
   const [searchParams] = useSearchParams()
   const requestedStatus = searchParams.get('status')
@@ -32,6 +32,7 @@ export default function Orders() {
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState(null)
   const [feedback, setFeedback] = useState(null)
+  const [pdfDownloadingOrder, setPdfDownloadingOrder] = useState('')
 
   const filtered = useMemo(() => orders.filter((order) => {
     const matchesSearch = `${order.id} ${order.customer} ${order.garment}`.toLowerCase().includes(query.toLowerCase())
@@ -82,6 +83,27 @@ export default function Orders() {
       return ''
     }
     return result.error
+  }
+
+  const downloadPdf = async (order) => {
+    if (pdfDownloadingOrder) return
+    setPdfDownloadingOrder(order.id)
+    setFeedback(null)
+    try {
+      const { downloadOrderPdf } = await import('../services/orderPdfService.js')
+      await downloadOrderPdf({
+        order,
+        customer: customers.find((item) => item.id === order.customerId),
+        payments,
+        measurements,
+        settings,
+      })
+      setFeedback({ type: 'success', text: 'Order PDF downloaded for ' + order.id + '.' })
+    } catch (error) {
+      setFeedback({ type: 'error', text: error.message || 'The order PDF could not be generated.' })
+    } finally {
+      setPdfDownloadingOrder('')
+    }
   }
 
   const remove = async (order) => {
@@ -227,8 +249,9 @@ export default function Orders() {
       render: (order) => (
         <span className="row-actions">
           <Link title="View order" aria-label="View order" to={`/orders/${order.id}`}><Eye size={15} /></Link>
-          <button title="Edit order" aria-label="Edit order" onClick={() => openEdit(order)}><Pencil size={15} /></button>
-          <button title="Delete order" aria-label="Delete order" onClick={() => remove(order)}><Trash2 size={15} /></button>
+          <button type="button" title="Download order PDF" aria-label="Download order PDF" disabled={Boolean(pdfDownloadingOrder)} onClick={() => downloadPdf(order)}><Download size={15} /></button>
+          <button type="button" title="Edit order" aria-label="Edit order" onClick={() => openEdit(order)}><Pencil size={15} /></button>
+          <button type="button" title="Delete order" aria-label="Delete order" onClick={() => remove(order)}><Trash2 size={15} /></button>
         </span>
       ),
     },

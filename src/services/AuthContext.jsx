@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
+  isAuthConfigured,
   onAuthStateChangedSubscription,
-  sendPasswordResetEmail,
-  signInWithEmailAndPassword,
-  signOut,
-} from './firebase/firebaseAuth.js'
-import { isFirebaseAuthConfigured } from './firebase/authHelpers.js'
+  resetPassword as resetUserPassword,
+  signIn as signInUser,
+  signOut as signOutUser,
+} from './authService.js'
 import { AuthContext } from './authContext.js'
 
 export function AuthProvider({ children }) {
-  const authEnabled = isFirebaseAuthConfigured()
+  const authEnabled = isAuthConfigured()
   const [authState, setAuthState] = useState({
     status: authEnabled ? 'loading' : 'disabled',
     user: null,
@@ -26,9 +26,9 @@ export function AuthProvider({ children }) {
     )
   }, [authEnabled, listenerAttempt])
 
-  const signIn = useCallback((email, password) => signInWithEmailAndPassword(email, password), [])
-  const signOutOwner = useCallback(() => signOut(), [])
-  const resetPassword = useCallback((email) => sendPasswordResetEmail(email), [])
+  const signIn = useCallback((email, password) => signInUser(email, password), [])
+  const signOutOwner = useCallback(() => signOutUser(), [])
+  const resetPassword = useCallback((email) => resetUserPassword(email), [])
   const retryAuth = useCallback(() => {
     setAuthState({ status: 'loading', user: null, error: null })
     setListenerAttempt((attempt) => attempt + 1)

@@ -353,7 +353,7 @@ begin
   elsif not found then
     raise exception 'TailorPro workspace is not provisioned for this owner.' using errcode = '42501';
   end if;
-  if v_owner_uid <> case when auth.role() = 'service_role' then p_owner_uid else v_request_uid end then
+  if v_owner_uid <> (case when auth.role() = 'service_role' then p_owner_uid else v_request_uid end) then
     raise exception 'Only the configured TailorPro owner can access this workspace.' using errcode = '42501';
   end if;
 

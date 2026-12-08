@@ -5,7 +5,7 @@ import { SupabaseRepository } from './supabaseRepository.js'
 const businessId = 'b2c0f7f6-a976-4b0c-a4ef-38f900600001'
 const customerUuid = 'b2c0f7f6-a976-4b0c-a4ef-38f900600002'
 const orderUuid = 'b2c0f7f6-a976-4b0c-a4ef-38f900600003'
-const owner = { id: 'owner-auth-1' }
+const owner = { id: 'b2c0f7f6-a976-4b0c-a4ef-38f900600004' }
 
 function makeClient(rows = {}, onRpc = async () => ({ data: { business_id: businessId, revision: 1 }, error: null })) {
   return {
@@ -110,4 +110,53 @@ test('unauthenticated workspace loading is rejected before database reads', asyn
   })
 
   await assert.rejects(repository.load(), /Sign in to your Supabase owner account/)
+})
+
+test('workspace loading rejects a Firebase UID before it reaches the owner_uid UUID column', async () => {
+  let databaseReads = 0
+  const repository = new SupabaseRepository({
+    clientProvider: () => ({
+      auth: { getUser: async () => ({ data: { user: { id: 'firebase-user-123' } }, error: null }) },
+      from() { databaseReads += 1; throw new Error('database query should not run') },
+    }),
+  })
+
+  await assert.rejects(repository.load(), /invalid Supabase UUID for owner_uid/)
+  assert.equal(databaseReads, 0)
+})
+
+test('measurement photo RPC stores UUID metadata and the photo remains linked after reload', async () => {
+  const rows = workspaceRows()
+  let rpcCall
+  const photo = {
+    path: 'businesses/' + businessId + '/orders/' + orderUuid + '/measurement/measurement-upload-1.jpg',
+    name: 'measurement.jpg',
+    contentType: 'image/jpeg',
+    size: 1024,
+    uploadedAt: '2026-12-08T00:00:00.000Z',
+  }
+  const client = makeClient(rows, async (name, payload) => {
+    rpcCall = { name, payload }
+    rows.tailorpro_order_measurement_photos = [{
+      business_id: payload.p_business_id,
+      order_id: payload.p_order_id,
+      object_path: payload.p_path,
+      original_name: payload.p_name,
+      content_type: payload.p_content_type,
+      byte_size: payload.p_size,
+      uploaded_at: payload.p_uploaded_at,
+    }]
+    return { data: { id: 'photo-row-id', ...photo }, error: null }
+  })
+  const repository = new SupabaseRepository({ clientProvider: () => client })
+
+  const linked = await repository.updateOrder('TP-2401', { measurementPhoto: photo })
+  const refreshed = await repository.load()
+
+  assert.equal(rpcCall.name, 'tailorpro_link_order_photo')
+  assert.equal(rpcCall.payload.p_business_id, businessId)
+  assert.equal(rpcCall.payload.p_order_id, orderUuid)
+  assert.equal(rpcCall.payload.p_owner_uid, null)
+  assert.equal(linked.record.measurementPhoto.path, photo.path)
+  assert.equal(refreshed.data.orders.find((order) => order.id === 'TP-2401').measurementPhoto.path, photo.path)
 })

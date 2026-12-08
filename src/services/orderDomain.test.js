@@ -131,21 +131,25 @@ test('order edits and deletion cannot detach or understate recorded payment hist
 test('measurement photo failure keeps the order saved and retry only repeats photo attachment', async () => {
   const order = { id: 'retry-order', customerId: 'customer-1', status: 'New' }
   let createdCount = 0
+  let paymentCount = 0
   let uploadCount = 0
   let savedOrder = null
+  const initialPayment = { id: 'initial-payment' }
 
   const first = await createOrderWithMeasurementPhoto({
     order,
+    initialPayment,
     photoFile: { name: 'measurements.jpg' },
     photoUploadId: 'photo-attempt-1',
-    createOrder: async (record) => {
+    createOrder: async (record, payment) => {
       createdCount += 1
+      if (payment) paymentCount += 1
       savedOrder = record
       return record
     },
     uploadPhoto: async () => {
       uploadCount += 1
-      throw new Error('Firebase Storage requires Blaze.')
+      throw new Error('Supabase Storage rejected the upload.')
     },
     updateOrder: async (id, updates) => ({ ...savedOrder, id, ...updates }),
     getOrder: async () => savedOrder,
@@ -155,8 +159,9 @@ test('measurement photo failure keeps the order saved and retry only repeats pho
   assert.equal(first.order.id, order.id)
   assert.equal(first.orderCreated, true)
   assert.equal(first.photoAttached, false)
-  assert.match(first.error, /requires Blaze/i)
+  assert.match(first.error, /Supabase Storage rejected the upload/i)
   assert.equal(createdCount, 1)
+  assert.equal(paymentCount, 1)
   assert.equal(uploadCount, 1)
 
   const retry = await attachMeasurementPhotoToOrder({
@@ -184,6 +189,7 @@ test('measurement photo failure keeps the order saved and retry only repeats pho
   assert.equal(retry.photoAttached, true)
   assert.equal(retry.order.measurementPhoto.name, 'measurement-photo-attempt-1.jpg')
   assert.equal(createdCount, 1)
+  assert.equal(paymentCount, 1)
   assert.equal(uploadCount, 2)
 })
 

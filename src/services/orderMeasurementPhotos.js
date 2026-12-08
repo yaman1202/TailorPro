@@ -12,6 +12,12 @@ function assertOrderId(orderId) {
   }
 }
 
+function assertUuid(value, label, message) {
+  if (typeof value !== 'string' || !UUID.test(value)) {
+    throw new Error(message || `${label} is missing or is not a valid Supabase UUID.`)
+  }
+}
+
 function assertPhotoFile(file) {
   if (!file || !ALLOWED_TYPES.has(file.type) || !Number.isSafeInteger(file.size)
     || file.size <= 0 || file.size > MAX_PHOTO_BYTES) {
@@ -38,6 +44,11 @@ export function createOrderMeasurementPhotoService({ clientProvider = getSupabas
     if (userResult.error) throw userResult.error
     const user = userResult.data?.user
     if (!user) throw new Error('Sign in as the TailorPro owner before accessing measurement photos.')
+    assertUuid(
+      user.id,
+      'Supabase owner UUID',
+      'Your signed-in account is missing a valid Supabase owner UUID. Firebase UIDs cannot be used in the owner_uid UUID column.',
+    )
 
     const result = await client.from('tailorpro_businesses')
       .select('id')
@@ -45,6 +56,7 @@ export function createOrderMeasurementPhotoService({ clientProvider = getSupabas
       .maybeSingle()
     if (result.error) throw result.error
     if (!result.data) throw new Error('Initialize the TailorPro business profile before adding measurement photos.')
+    assertUuid(result.data.id, 'Supabase business UUID', 'The TailorPro business is missing a valid business UUID.')
     return result.data
   }
 
@@ -56,6 +68,7 @@ export function createOrderMeasurementPhotoService({ clientProvider = getSupabas
       .maybeSingle()
     if (result.error) throw result.error
     if (!result.data) throw new Error('Order was not found. Save the order before uploading its measurement photo.')
+    assertUuid(result.data.id, 'Supabase order UUID', 'The saved order is missing a valid order UUID.')
     return result.data
   }
 

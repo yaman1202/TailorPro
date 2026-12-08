@@ -18,6 +18,13 @@ const tables = {
   inventory: 'tailorpro_inventory',
   settings: 'tailorpro_business_settings',
 }
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+function requireUuid(value, field) {
+  if (typeof value !== 'string' || !UUID.test(value)) {
+    throw new Error(`TailorPro cannot use a missing or invalid Supabase UUID for ${field}.`)
+  }
+}
 
 function emptyWorkspace() {
   return {
@@ -121,6 +128,7 @@ export class SupabaseRepository {
         error.code = 'unauthenticated'
         throw error
       }
+      requireUuid(user.id, 'owner_uid')
 
       let businessQuery = client.from(tables.businesses).select('id, revision, owner_uid, legacy_business_id').eq('owner_uid', user.id)
       if (this.workspaceBusinessId) businessQuery = businessQuery.eq('id', this.workspaceBusinessId)
@@ -249,6 +257,7 @@ export class SupabaseRepository {
   }
 
   async saveWorkspace(data, revision) {
+    requireUuid(this.workspaceBusinessId, 'business_id')
     const client = this.clientProvider()
     const result = await client.rpc('tailorpro_save_workspace', {
       p_business_id: this.workspaceBusinessId,
@@ -379,6 +388,7 @@ export class SupabaseRepository {
       const loaded = await this.load()
       if (!loaded.data || !this.workspaceBusinessId) throw new Error('Save the order before linking its measurement photo.')
     }
+    requireUuid(this.workspaceBusinessId, 'business_id')
     const client = this.clientProvider()
     const orderResult = await client.from(tables.orders)
       .select('id')
@@ -387,6 +397,7 @@ export class SupabaseRepository {
       .maybeSingle()
     checkResult(orderResult, 'find order for photo')
     if (!orderResult.data) throw new Error('The order was not found while saving its measurement photo.')
+    requireUuid(orderResult.data.id, 'order_id')
 
     const result = await client.rpc('tailorpro_link_order_photo', {
       p_business_id: this.workspaceBusinessId,

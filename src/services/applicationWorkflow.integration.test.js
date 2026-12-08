@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { initialData } from '../data/initialData.js'
+import { initialData } from '../data/testFixtures.js'
 import { measurementFields } from '../data/measurementTemplates.js'
 import {
   createBackup,
@@ -41,12 +41,12 @@ async function loadRepository() {
 }
 
 function makeMeasurement(customer, version, values = {}) {
-  const fields = measurementFields['Formal shirt']
+  const fields = measurementFields['Blouse']
   return {
     id: `integration-measurement-${version}`,
     customerId: customer.id,
     customer: customer.name,
-    garment: 'Formal shirt',
+    garment: 'Blouse',
     date: testDate,
     version,
     values: Object.fromEntries(fields.map((field, index) => [field, values[field] ?? String(15 + index)])),
@@ -57,7 +57,7 @@ function makeOrder({ id, customerId = 'c1', customer = 'Aarav Mehta', tailor = '
   return createOrderRecord({
     customerId,
     customer,
-    garment: 'Formal shirt',
+    garment: 'Blouse',
     tailor,
     dueDate: '2026-11-15',
     amount,
@@ -117,12 +117,12 @@ test('TailorPro business workflow integration', async (t) => {
     await repository.addRecord('customers', customer)
     const first = makeMeasurement(customer, 1)
     await repository.addRecord('measurements', first)
-    const second = makeMeasurement(customer, 2, { Chest: '44' })
+    const second = makeMeasurement(customer, 2, { 'Bust/Chest': '44' })
     await repository.addRecord('measurements', second)
 
     const data = (await repository.load()).data
     assert.deepEqual(data.measurements.find((item) => item.id === first.id), first)
-    assert.equal(data.measurements.find((item) => item.id === second.id).values.Chest, '44')
+    assert.equal(data.measurements.find((item) => item.id === second.id).values['Bust/Chest'], '44')
     await assert.rejects(
       repository.addRecord('measurements', { ...second, id: 'integration-duplicate-version' }),
       /version 2 already exists/i,

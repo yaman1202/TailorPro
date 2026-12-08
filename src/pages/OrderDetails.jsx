@@ -33,6 +33,13 @@ export default function OrderDetails() {
 
   const isCancelled = order.status === 'Cancelled'
   const orderPayments = payments.filter((payment) => payment.orderId === order.id)
+  const orderItems = Array.isArray(order.items) && order.items.length ? order.items : [{
+    garment: order.garment,
+    quantity: order.quantity ?? 1,
+    fabricDetails: order.fabricDetails || '',
+    remarks: order.remarks || '',
+    ...(order.measurementId ? { measurementId: order.measurementId } : {}),
+  }]
   const paid = getPaidForOrder(payments, order.id)
   const remaining = getOrderBalance(order, payments)
   const relatedMeasurements = measurements.filter((item) => item.customerId === order.customerId)
@@ -146,6 +153,30 @@ export default function OrderDetails() {
               <MeasurementPhotoPreview photo={order.measurementPhoto} />
             </Card>
           )}
+          <Card>
+            <div className="card-heading">
+              <div><div className="eyebrow">GARMENT WORK</div><h2>{orderItems.length} {orderItems.length === 1 ? 'garment' : 'garments'} in this order</h2></div>
+              <Scissors size={18} />
+            </div>
+            {orderItems.map((item, index) => (
+              <section className="order-measurement" key={item.id || `${item.garment}-${index}`}>
+                <div className="order-measurement-heading">
+                  <strong>{item.garment} · Qty {item.quantity ?? 1}</strong>
+                  {item.unitPrice != null && <span>{money(item.unitPrice * Number(item.quantity ?? 1))}</span>}
+                </div>
+                {item.unitPrice != null && <div className="detail-info"><span>Unit price</span><strong>{money(item.unitPrice)}</strong></div>}
+                {item.fabricDetails && <div className="detail-info"><span>Fabric</span><strong>{item.fabricDetails}</strong></div>}
+                {item.remarks && <div className="detail-info"><span>Stitching instructions</span><strong>{item.remarks}</strong></div>}
+                {Object.keys(item.measurementValues || {}).length > 0 && (
+                  <div className="order-measurement-values">
+                    {Object.entries(item.measurementValues).map(([field, value]) => (
+                      <span key={field}>{field}<strong>{value} {item.measurementUnit || 'in'}</strong></span>
+                    ))}
+                  </div>
+                )}
+              </section>
+            ))}
+          </Card>
           <Card>
             <div className="card-heading">
               <div><div className="eyebrow">PAYMENT ACTIVITY</div><h2>Payment history</h2></div>

@@ -193,15 +193,13 @@ export default function Dashboard() {
     return value >= weekStart && value <= now
   }
 
-  const isDemo = !orders.length && !customers.length && !payments.length && !measurements.length
-  const demoRevenueByMonth = [6500, 8200, 7200, 9800, 11100, 9000, 13500, 12400, 14800, 13200, 16000, 12500]
   const revenueByMonth = Array.from({ length: 12 }, (_, index) => {
     const date = new Date(now.getFullYear(), index, 1)
     const key = monthKey(date)
     return {
       key,
       label: date.toLocaleDateString('en-IN', { month: 'short' }),
-      total: isDemo ? demoRevenueByMonth[index] : getPaidInPeriod(payments, key),
+      total: getPaidInPeriod(payments, key),
     }
   })
 
@@ -225,8 +223,7 @@ export default function Dashboard() {
   const orderCount = (status) => orders.filter((order) => order.status === status).length
   const activeStatuses = activeOrderStatuses
   const statusColors = ['#355c7d', '#c49a58', '#6c7a89', '#2e7d63', '#7a5c8e', '#c06c5c']
-  const demoStatusCounts = { New: 2, Confirmed: 2, Assigned: 1, Stitching: 2, 'Quality Check': 1, Ready: 0 }
-  const statusCount = (status) => isDemo ? demoStatusCounts[status] || 0 : orderCount(status)
+  const statusCount = (status) => orderCount(status)
   const statusTotal = activeStatuses.reduce((sum, status) => sum + statusCount(status), 0)
   let statusProgress = 0
   const statusGradient = statusTotal ? activeStatuses.map((status, index) => {
@@ -236,18 +233,18 @@ export default function Dashboard() {
   }).join(', ') : '#efeee9 0% 100%'
 
   const productionOrders = orders.filter((order) => ['Stitching', 'Quality Check', 'Ready'].includes(order.status)).length
-  const productionProgress = isDemo ? 75 : activeOrders.length ? Math.round(productionOrders / activeOrders.length * 100) : 0
-  const newClients = isDemo ? 4 : clientsThisWeek
-  const newMeasurements = isDemo ? 15 : measurementsThisWeek
-  const activeOrdersCount = isDemo ? 3 : activeOrders.length
-  const todayRevenue = isDemo ? 12500 : receivedToday
-  const revenueTrend = isDemo ? 12 : receivedYesterday ? Math.round((receivedToday - receivedYesterday) / receivedYesterday * 100) : null
-  const sparklineValues = isDemo ? [4200, 6100, 5600, 8800, 7200, 10400, 12500] : dailyRevenue
-  const readyOrderCount = isDemo ? 2 : finishedOrders
-  const averageValue = isDemo ? 3500 : averageOrderValue
+  const productionProgress = activeOrders.length ? Math.round(productionOrders / activeOrders.length * 100) : 0
+  const newClients = clientsThisWeek
+  const newMeasurements = measurementsThisWeek
+  const activeOrdersCount = activeOrders.length
+  const todayRevenue = receivedToday
+  const revenueTrend = receivedYesterday ? Math.round((receivedToday - receivedYesterday) / receivedYesterday * 100) : null
+  const sparklineValues = dailyRevenue
+  const readyOrderCount = finishedOrders
+  const averageValue = averageOrderValue
   const dateLabel = now.toLocaleDateString('en-IN', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).toUpperCase()
   const greeting = getGreeting(now.getHours())
-  const ownerFirstName = (settings.owner || 'Yaman Renuka').trim().split(/\s+/)[0]
+  const ownerFirstName = (settings.owner || 'Owner').trim().split(/\s+/)[0]
 
   return (
     <>
@@ -262,8 +259,6 @@ export default function Dashboard() {
           </Link>
         }
       />
-
-      {isDemo && <div className="dashboard-demo-note">Illustrative demo data · Add workspace activity to see your live figures.</div>}
 
       <div className="stats-grid">
         <Link className="dashboard-stat-link" to="/orders?filter=active" aria-label="View active orders">
@@ -360,7 +355,7 @@ export default function Dashboard() {
             </div>
           </div>
           <div className="status-foot">
-            <span>{isDemo ? 'Illustrative sample workload' : 'Live workspace workload'}</span>
+            <span>Live workspace workload</span>
             <span className="pulse-dot" />
           </div>
         </Card>

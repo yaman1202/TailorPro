@@ -35,7 +35,8 @@ export default function Orders() {
   const [pdfDownloadingOrder, setPdfDownloadingOrder] = useState('')
 
   const filtered = useMemo(() => orders.filter((order) => {
-    const matchesSearch = `${order.id} ${order.customer} ${order.garment}`.toLowerCase().includes(query.toLowerCase())
+    const garments = (order.items || []).map((item) => item.garment).join(' ')
+    const matchesSearch = `${order.id} ${order.customer} ${order.garment} ${garments}`.toLowerCase().includes(query.toLowerCase())
     const matchesStatus = statusFilter === 'All status'
       || (statusFilter === 'Active orders' ? activeOrderStatuses.includes(order.status) : order.status === statusFilter)
     return matchesSearch && matchesStatus
@@ -184,7 +185,7 @@ export default function Orders() {
         </div>
       ),
     },
-    { key: 'garment', label: 'GARMENT', render: (order) => <strong>{order.garment}</strong> },
+    { key: 'garment', label: 'GARMENT', render: (order) => <strong>{order.garment}{order.items?.length > 1 ? ` +${order.items.length - 1}` : ''}</strong> },
     {
       key: 'tailor',
       label: 'ASSIGNED TAILOR',

@@ -243,7 +243,7 @@ async function main() {
     }
 
     stage = 'atomic PostgreSQL import'
-    const save = await supabase.rpc('tailorpro_save_workspace', {
+    const save = await supabase.rpc('tailorpro_save_workspace_with_item_details', {
       p_business_id: businessUuid,
       p_expected_revision: -1,
       p_workspace: migrationWorkspace,

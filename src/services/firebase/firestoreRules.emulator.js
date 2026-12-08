@@ -14,7 +14,7 @@ import {
   updateDoc,
   writeBatch,
 } from 'firebase/firestore'
-import { initialData } from '../../data/initialData.js'
+import { initialData } from '../../data/testFixtures.js'
 
 const projectId = 'demo-tailorpro-rules'
 const businessId = 'tailorpro-dev-802c2'
@@ -209,7 +209,7 @@ test('measurement version keys are linked to immutable measurement versions', as
   await assertFails(setDoc(doc(ownerDb, 'businesses', businessId, 'measurements', orphan.id), orphan))
   await assertFails(setDoc(
     doc(ownerDb, 'businesses', businessId, 'measurementVersionKeys', 'wrong-link'),
-    { id: 'wrong-link', customerId: 'c1', garment: 'Formal shirt', version: 99, measurementId: orphan.id },
+    { id: 'wrong-link', customerId: 'c1', garment: 'Blouse', version: 99, measurementId: orphan.id },
   ))
 })
 
@@ -352,7 +352,7 @@ test('customer archival works and archived customer cannot be selected for a new
     id: 'order-on-archived-customer',
     customerId: 'c1',
     customer: 'Aarav Mehta',
-    garment: 'Formal shirt',
+    garment: 'Blouse',
     tailor: '',
     dueDate: '2026-11-20',
     amount: 1000,

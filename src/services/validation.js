@@ -2,6 +2,9 @@ import { measurementFields } from '../data/measurementTemplates.js'
 import {
   paymentMethods,
   paymentTypes,
+  getOrderItemsTotal,
+  hasCompleteOrderItemPricing,
+  toMinorUnits,
   validateOrderCreation,
   validateOrderUpdate,
   validatePayment,
@@ -113,7 +116,18 @@ export function validateOrder(order, { existing, payments = [], isImport = false
         if (item && item.fabricDetails !== undefined && typeof item.fabricDetails !== 'string') errors.push('Order item ' + (index + 1) + ' fabric details must be text.')
         if (item && item.remarks !== undefined && typeof item.remarks !== 'string') errors.push('Order item ' + (index + 1) + ' remarks must be text.')
         if (item && item.measurementId != null && !hasText(item.measurementId)) errors.push('Order item ' + (index + 1) + ' measurement profile reference must be text.')
+        if (item?.unitPrice != null && !numeric(item.unitPrice)) errors.push('Order item ' + (index + 1) + ' unit price must be a non-negative number.')
+        if (item?.measurementValues !== undefined) {
+          if (!isRecord(item.measurementValues) || Object.entries(item.measurementValues).some(([field, value]) => !hasText(field) || !numeric(value))) {
+            errors.push('Order item ' + (index + 1) + ' measurements must contain named, non-negative numeric values.')
+          }
+        }
+        if (item?.measurementUnit !== undefined && !['in', 'cm'].includes(item.measurementUnit)) errors.push('Order item ' + (index + 1) + ' measurement unit must be inches or centimetres.')
       })
+      if (hasCompleteOrderItemPricing(order.items)
+        && toMinorUnits(getOrderItemsTotal(order.items)) !== toMinorUnits(order.amount)) {
+        errors.push('Order total must equal the sum of each garment price multiplied by its quantity.')
+      }
     }
   }
   if (order.measurementId != null && !hasText(order.measurementId)) errors.push('Order measurement profile reference must be text.')

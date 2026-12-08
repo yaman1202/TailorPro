@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { initialData } from '../data/initialData.js'
+import { initialData } from '../data/testFixtures.js'
 import { createBackup, validateBackup } from './backupService.js'
 import { getOrderBalance, getOutstandingBalance, getPaidForOrder } from './orderAccounting.js'
 import { canTransitionOrder, getAllowedOrderStatuses } from './orderWorkflow.js'

@@ -130,7 +130,7 @@ export default function CloudWorkspaceInitializer() {
                   required
                   value={profile.businessName}
                   onChange={(event) => setProfile({ ...profile, businessName: event.target.value })}
-                  placeholder="e.g. Atelier TailorPro"
+                  placeholder="e.g. Your Tailor Shop"
                 />
               </FormField>
               <FormField label="Owner name">

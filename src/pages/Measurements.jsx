@@ -8,7 +8,7 @@ import DataTable from '../components/DataTable.jsx'
 import { convertMeasurementValues, copyMeasurementValues, measurementFields, measurementTemplates } from '../data/measurementTemplates.js'
 import { validateEntity } from '../services/validation.js'
 
-const blankMeasurement = { customerId: null, garment: 'Shirt', unit: 'in', values: {} }
+const blankMeasurement = { customerId: null, garment: 'Blouse', unit: 'in', values: {} }
 const newCustomerOption = '__new_customer__'
 const blankCustomer = { name: '', phone: '', email: '', address: '', city: '' }
 
@@ -43,7 +43,7 @@ export default function Measurements() {
   const openNew = (profile) => {
     setForm({
       customerId: profile?.customerId || '',
-      garment: profile?.garment || 'Shirt',
+      garment: profile?.garment || 'Blouse',
       unit: profile?.unit || 'in',
       values: profile ? copyMeasurementValues(profile) : {},
     })

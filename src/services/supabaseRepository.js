@@ -173,8 +173,11 @@ export class SupabaseRepository {
         list.push({
           garment: row.garment,
           quantity: Number(row.quantity),
+          ...(row.unit_price !== null && row.unit_price !== undefined ? { unitPrice: Number(row.unit_price) } : {}),
           ...(row.fabric_details ? { fabricDetails: row.fabric_details } : {}),
           ...(row.remarks ? { remarks: row.remarks } : {}),
+          ...(row.measurement_values && Object.keys(row.measurement_values).length ? { measurementValues: row.measurement_values } : {}),
+          ...(row.measurement_unit ? { measurementUnit: row.measurement_unit } : {}),
           ...(row.measurement_id ? { measurementId: references.measurements.get(row.measurement_id) } : {}),
         })
         itemsByOrder.set(row.order_id, list)
@@ -259,7 +262,7 @@ export class SupabaseRepository {
   async saveWorkspace(data, revision) {
     requireUuid(this.workspaceBusinessId, 'business_id')
     const client = this.clientProvider()
-    const result = await client.rpc('tailorpro_save_workspace', {
+    const result = await client.rpc('tailorpro_save_workspace_with_item_details', {
       p_business_id: this.workspaceBusinessId,
       p_expected_revision: revision,
       p_workspace: data,

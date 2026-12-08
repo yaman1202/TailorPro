@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(19);
+select extensions.plan(21);
 
 select extensions.ok(
   (select c.relrowsecurity from pg_class c where c.oid = 'public.tailorpro_customers'::regclass),
@@ -19,6 +19,18 @@ select extensions.ok(
 select extensions.ok(
   not has_table_privilege('anon', 'public.tailorpro_customers', 'select'),
   'anonymous clients cannot read business data'
+);
+select extensions.ok(
+  (select count(*) = 3 from information_schema.columns
+    where table_schema = 'public' and table_name = 'tailorpro_order_items'
+      and column_name in ('unit_price', 'measurement_values', 'measurement_unit')),
+  'order garment lines store their own price and measurements'
+);
+select extensions.ok(
+  to_regprocedure('public.tailorpro_save_workspace_with_item_details(uuid,bigint,jsonb,uuid,text,boolean)') is not null
+    and has_function_privilege('authenticated', 'public.tailorpro_save_workspace_with_item_details(uuid,bigint,jsonb,uuid,text,boolean)', 'execute')
+    and not has_function_privilege('anon', 'public.tailorpro_save_workspace_with_item_details(uuid,bigint,jsonb,uuid,text,boolean)', 'execute'),
+  'per-garment details use the authenticated workspace save function'
 );
 select extensions.ok(
   not (select public from storage.buckets where id = 'order-measurement-photos'),

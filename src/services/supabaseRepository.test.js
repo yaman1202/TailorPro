@@ -51,7 +51,8 @@ function workspaceRows() {
     }],
     tailorpro_order_items: [{
       business_id: businessId, order_id: orderUuid, position: 1, garment: 'Kurta',
-      quantity: '2', fabric_details: 'Cotton', remarks: 'Blue thread', measurement_id: null,
+      quantity: '2', unit_price: '1200.00', fabric_details: 'Cotton', remarks: 'Blue thread',
+      measurement_values: { Waist: '30' }, measurement_unit: 'in', measurement_id: null,
     }],
     tailorpro_order_measurement_photos: [],
     tailorpro_payments: [{
@@ -80,6 +81,9 @@ test('Supabase UUID relations map back to stable TailorPro legacy IDs', async ()
   assert.equal(result.data.orders[0].id, 'TP-2401')
   assert.equal(result.data.orders[0].customerId, 'customer-legacy')
   assert.equal(result.data.orders[0].items[0].quantity, 2)
+  assert.equal(result.data.orders[0].items[0].unitPrice, 1200)
+  assert.deepEqual(result.data.orders[0].items[0].measurementValues, { Waist: '30' })
+  assert.equal(result.data.orders[0].items[0].measurementUnit, 'in')
   assert.equal(result.data.payments[0].orderId, 'TP-2401')
   assert.equal(result.data.settings.currency, 'INR')
 })
@@ -91,15 +95,20 @@ test('workspace writes use the owner-checked atomic RPC and revision', async () 
     return { data: { business_id: businessId, revision: 9 }, error: null }
   })
   const repository = new SupabaseRepository({ clientProvider: () => client, workspaceBusinessId: businessId })
-  const workspace = { customers: [], measurements: [], orders: [], payments: [], staff: [], inventory: [], settings: {} }
+  const workspace = {
+    customers: [], measurements: [],
+    orders: [{ id: 'TP-2402', items: [{ garment: 'Blouse', quantity: 2, unitPrice: 950, measurementValues: { Bust: '34' }, measurementUnit: 'in' }] }],
+    payments: [], staff: [], inventory: [], settings: {},
+  }
 
   const revision = await repository.saveWorkspace(workspace, 8)
 
   assert.equal(revision, 9)
-  assert.equal(rpcCall.name, 'tailorpro_save_workspace')
+  assert.equal(rpcCall.name, 'tailorpro_save_workspace_with_item_details')
   assert.equal(rpcCall.payload.p_business_id, businessId)
   assert.equal(rpcCall.payload.p_expected_revision, 8)
   assert.equal(rpcCall.payload.p_workspace, workspace)
+  assert.deepEqual(rpcCall.payload.p_workspace.orders[0].items[0].measurementValues, { Bust: '34' })
   assert.equal(rpcCall.payload.p_owner_uid, null)
   assert.equal(rpcCall.payload.p_import_mode, false)
 })

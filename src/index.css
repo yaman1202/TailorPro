@@ -892,17 +892,6 @@ textarea:focus-visible,
   vector-effect: non-scaling-stroke;
 }
 
-.dashboard-demo-note {
-  margin: -10px 0 16px;
-  padding: 8px 12px;
-  border: 1px solid var(--gold-border);
-  border-radius: var(--radius-sm);
-  color: var(--gold-text);
-  background: var(--gold-pale);
-  font-size: 12px;
-  font-weight: 500;
-}
-
 .trend {
   display: inline-flex;
   align-items: center;

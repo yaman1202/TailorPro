@@ -5,7 +5,7 @@ import {
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing'
 import { doc, getDoc, setDoc } from 'firebase/firestore'
-import { initialData } from '../../data/initialData.js'
+import { initialData } from '../../data/testFixtures.js'
 import { measurementFields } from '../../data/measurementTemplates.js'
 import { createBackup, previewBackup } from '../backupService.js'
 import { FirestoreRepository } from '../firestoreRepository.js'
@@ -95,7 +95,7 @@ function makeOrder(id, overrides = {}) {
     id,
     customerId: 'c1',
     customer: 'Aarav Mehta',
-    garment: 'Formal shirt',
+    garment: 'Blouse',
     tailor: '',
     dueDate: '2026-11-15',
     amount: 1000,
@@ -210,7 +210,7 @@ test('invalid cloud records and broken relationships are rejected', async () => 
         id: 'orphan-order',
         customerId: 'missing-customer',
         customer: 'Missing Customer',
-        garment: 'Formal shirt',
+        garment: 'Blouse',
         tailor: '',
         dueDate: '2026-11-02',
         amount: 100,
@@ -616,12 +616,12 @@ test('order creation saves its new garment measurement profile atomically', asyn
   await seedData()
   const repository = createRepository()
   const order = makeOrder('order-with-inline-measurements')
-  const fields = measurementFields['Formal shirt']
+  const fields = measurementFields['Blouse']
   const measurement = {
     id: 'inline-order-measurement',
     customerId: order.customerId,
     customer: order.customer,
-    garment: 'Formal shirt',
+    garment: 'Blouse',
     date: order.createdAt,
     version: 1,
     unit: 'in',

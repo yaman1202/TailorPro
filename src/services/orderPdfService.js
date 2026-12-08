@@ -261,33 +261,47 @@ export async function downloadOrderPdf({
     pdf.setTextColor(...COLORS.ink)
     lines.forEach((part, index) => pdf.text(part, positions[index], y + 3.5))
     y += rowHeight
+    if (item.unitPrice != null) {
+      field('Garment price', money(item.unitPrice, settings?.currency) + ' × ' + String(item.quantity ?? 1)
+        + ' = ' + money(Number(item.unitPrice) * Number(item.quantity ?? 1), settings?.currency))
+    }
     if (item.remarks) field('Garment notes', item.remarks)
   }
   if (order.remarks) field('Special instructions', order.remarks)
 
   section('Measurements')
-  const profileIds = [...new Set(items.map((item) => item.measurementId).filter(Boolean))]
-  if (!profileIds.length && order.measurementId) profileIds.push(order.measurementId)
-  const linkedProfiles = profileIds.map((id) => measurementById.get(id)).filter(Boolean)
-  if (!linkedProfiles.length) {
-    field('Profiles', 'No saved measurement profile is linked to this order.')
-  } else {
-    for (const profile of linkedProfiles) {
-      field('Profile', profile.garment + ' · Version ' + profile.version + ' · ' + (profile.unit || 'in'))
-      const entries = Object.entries(profile.values || {})
-      for (let index = 0; index < entries.length; index += 2) {
-        const left = entries[index]
-        const right = entries[index + 1]
-        pageBreak(10)
-        const valueText = (entry) => entry ? entry[0] + ': ' + entry[1] + ' ' + (profile.unit || 'in') : ''
-        pdf.setFont('helvetica', 'normal')
-        pdf.setFontSize(8)
-        pdf.setTextColor(...COLORS.ink)
-        pdf.text(valueText(left), PAGE.margin + 1, y)
-        if (right) pdf.text(valueText(right), 108, y)
-        y += 5
-      }
+  const hasItemMeasurements = items.some((item) => Object.keys(item.measurementValues || {}).length > 0)
+  const printedProfiles = new Set()
+  if (hasItemMeasurements) {
+    for (const item of items) {
+      const entries = Object.entries(item.measurementValues || {})
+      if (!entries.length) continue
+      field(item.garment + ' · ' + (item.measurementUnit || 'in'), entries.map(([name, value]) => `${name}: ${value} ${item.measurementUnit || 'in'}`).join(' · '))
     }
+  }
+  for (const item of items) {
+    const profileId = item.measurementId || (!item.measurementValues && order.measurementId)
+    if (!profileId || printedProfiles.has(profileId) || (hasItemMeasurements && item.measurementValues && Object.keys(item.measurementValues).length)) continue
+    const profile = measurementById.get(profileId)
+    if (!profile) continue
+    printedProfiles.add(profileId)
+    field('Profile', profile.garment + ' · Version ' + profile.version + ' · ' + (profile.unit || 'in'))
+    const entries = Object.entries(profile.values || {})
+    for (let index = 0; index < entries.length; index += 2) {
+      const left = entries[index]
+      const right = entries[index + 1]
+      pageBreak(10)
+      const valueText = (entry) => entry ? entry[0] + ': ' + entry[1] + ' ' + (profile.unit || 'in') : ''
+      pdf.setFont('helvetica', 'normal')
+      pdf.setFontSize(8)
+      pdf.setTextColor(...COLORS.ink)
+      pdf.text(valueText(left), PAGE.margin + 1, y)
+      if (right) pdf.text(valueText(right), 108, y)
+      y += 5
+    }
+  }
+  if (!hasItemMeasurements && printedProfiles.size === 0) {
+    field('Profiles', 'No saved measurement profile is linked to this order.')
   }
 
   if (order.measurementPhoto?.path) {

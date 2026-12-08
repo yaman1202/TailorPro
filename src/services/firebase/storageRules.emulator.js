@@ -132,7 +132,7 @@ test('the order-first photo workflow persists order, payment, private upload, an
     id: 'ORDER-E2E-1',
     customerId: 'e2e-customer',
     customer: 'Measurement Photo Customer',
-    garment: 'Formal shirt',
+    garment: 'Blouse',
     tailor: '',
     dueDate: '2026-12-15',
     amount: 800,

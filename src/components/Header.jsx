@@ -87,7 +87,7 @@ export default function Header({ onMenu }) {
           <div className="header-divider" />
           <button className="header-business" onClick={() => navigate('/settings')} aria-label="Open business settings">
             <span className="business-avatar">{settings.businessName?.[0] || 'A'}</span>
-            <span>{settings.businessName || 'Atelier TailorPro'}</span>
+            <span>{settings.businessName || 'TailorPro'}</span>
             <ChevronDown size={14} />
           </button>
         </div>

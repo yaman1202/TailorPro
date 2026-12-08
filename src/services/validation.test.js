@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { initialData } from '../data/initialData.js'
+import { initialData } from '../data/testFixtures.js'
 import { measurementFields } from '../data/measurementTemplates.js'
 import { createBackup, previewBackup, validateBackup } from './backupService.js'
 import {
@@ -37,12 +37,12 @@ test('customer validator enforces identity, required contact fields, and email f
 })
 
 test('measurement validator enforces template fields and non-negative numeric values', () => {
-  const fields = measurementFields['Formal shirt']
+  const fields = measurementFields.Blouse
   const measurement = {
     id: 'measurement-1',
-    customerId: 'c1',
-    customer: 'Aarav Mehta',
-    garment: 'Formal shirt',
+    customerId: 'c2',
+    customer: 'Priya Sharma',
+    garment: 'Blouse',
     date: '2026-10-30',
     version: 1,
     values: Object.fromEntries(fields.map((field) => [field, '10.5'])),
@@ -50,12 +50,12 @@ test('measurement validator enforces template fields and non-negative numeric va
   isValid(validateMeasurement(measurement))
   isValid(validateMeasurement({ ...measurement, values: { Chest: '40' } }))
   isInvalid(validateMeasurement({ ...measurement, version: 0 }), /positive integer/i)
-  isInvalid(validateMeasurement({ ...measurement, values: { ...measurement.values, Neck: '-1' } }), /non-negative number/i)
+  isInvalid(validateMeasurement({ ...measurement, values: { ...measurement.values, Waist: '-1' } }), /non-negative number/i)
   isInvalid(validateMeasurement({ ...measurement, values: {} }), /at least one/i)
   isValid(validateMeasurement({ ...measurement, unit: 'cm', values: { ...measurement.values, 'Custom seam': '4.5' } }))
   isInvalid(validateMeasurement({ ...measurement, unit: 'feet' }), /unit must be inches or centimetres/i)
   const duplicateVersionData = data()
-  isInvalid(validateEntity('measurements', { ...measurement, customerId: 'c1', version: 2 }, duplicateVersionData), /version 2 already exists/i)
+  isInvalid(validateEntity('measurements', { ...measurement, customerId: 'c2', version: 1 }, duplicateVersionData), /version 1 already exists/i)
 })
 
 test('order validator enforces amount, status, date, and creation workflow rules', () => {
@@ -63,7 +63,7 @@ test('order validator enforces amount, status, date, and creation workflow rules
     id: 'order-1',
     customerId: 'c1',
     customer: 'Aarav Mehta',
-    garment: 'Formal shirt',
+    garment: 'Blouse',
     tailor: 'Dev Patel',
     dueDate: '2026-11-02',
     createdAt: '2026-10-30',
@@ -78,6 +78,15 @@ test('order validator enforces amount, status, date, and creation workflow rules
   isInvalid(validateOrder({ ...order, dueDate: '2026-10-29' }), /earlier than the creation date/i)
   isInvalid(validateOrder({ ...order, advance: 101 }), /advance/i)
   isInvalid(validateOrder({ ...order, status: 'Assigned' }), /begin in the New status/i)
+  const itemizedOrder = { ...order, garment: 'Blouse', amount: 7400, items: [
+    { garment: 'Blouse', quantity: 2, unitPrice: 1200, measurementValues: { Bust: '34' }, measurementUnit: 'in', remarks: 'Short sleeves' },
+    { garment: 'Custom festive set', quantity: 1, unitPrice: 5000, measurementValues: { Length: '42' }, measurementUnit: 'cm' },
+  ] }
+  isValid(validateOrder(itemizedOrder))
+  isInvalid(validateOrder({ ...itemizedOrder, amount: 7300 }), /sum of each garment price/i)
+  isInvalid(validateOrder({ ...order, items: [{ garment: 'Blouse', quantity: 1, unitPrice: -1 }] }), /unit price/i)
+  isInvalid(validateOrder({ ...order, items: [{ garment: 'Blouse', quantity: 1, measurementValues: { Bust: 'wide' } }] }), /measurements must contain/i)
+  isInvalid(validateOrder({ ...order, items: [{ garment: 'Blouse', quantity: 1, measurementValues: { Bust: '34' }, measurementUnit: 'feet' }] }), /measurement unit/i)
 })
 
 test('payment validator enforces positive amount, method, type, and outstanding balance', () => {
@@ -123,10 +132,10 @@ test('relationship validation rejects missing customer, staff, and order referen
     id: 'measurement-new',
     customerId: 'missing-customer',
     customer: 'Unknown',
-    garment: 'Formal shirt',
+    garment: 'Blouse',
     date: '2026-10-30',
     version: 1,
-    values: Object.fromEntries(measurementFields['Formal shirt'].map((field) => [field, 10])),
+    values: Object.fromEntries(measurementFields['Blouse'].map((field) => [field, 10])),
   }, data()), /missing customer/i)
 
   const renameFixture = data()

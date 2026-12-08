@@ -1,72 +1,95 @@
-export const measurementTemplates = [
-  {
-    group: 'Women',
-    garments: [
-      {
-        name: 'Blouse',
-        fields: ['Bust/Chest', 'Waist', 'Shoulder', 'Sleeve Length', 'Armhole', 'Blouse Length', 'Front Neck Depth', 'Back Neck Depth', 'Under Bust'],
-      },
-      {
-        name: 'Suit',
-        fields: ['Bust', 'Waist', 'Hip', 'Shoulder', 'Sleeve', 'Top length', 'Armhole', 'Neck', 'Front neck depth', 'Back neck depth', 'Trouser waist', 'Trouser hip', 'Inseam', 'Outseam'],
-      },
-      {
-        name: 'Dress',
-        fields: ['Bust', 'Under bust', 'Waist', 'Hip', 'Shoulder', 'Sleeve', 'Dress length', 'Armhole', 'Neck', 'Front neck depth', 'Back neck depth', 'Apex to waist', 'Across back'],
-      },
-    ],
-  },
-  {
-    group: 'Men',
-    garments: [
-      {
-        name: 'Shirt',
-        fields: ['Chest', 'Waist', 'Shoulder', 'Neck/Collar', 'Sleeve Length', 'Shirt Length', 'Bicep', 'Cuff'],
-      },
-      {
-        name: 'Trouser',
-        fields: ['Waist', 'Hip', 'Thigh', 'Knee', 'Bottom', 'Inseam', 'Outseam', 'Crotch'],
-      },
-      {
-        name: 'Suit/Blazer',
-        fields: ['Chest', 'Waist', 'Shoulder', 'Sleeve', 'Jacket Length', 'Back Width', 'Armhole', 'Neck'],
-      },
-      {
-        name: 'Kurta',
-        fields: ['Neck', 'Chest', 'Waist', 'Hip', 'Shoulder', 'Sleeve', 'Kurta length', 'Bicep', 'Cuff', 'Armhole', 'Side slit', 'Neck depth'],
-      },
-    ],
-  },
-  {
-    group: 'Previous profile types',
-    garments: [
-      {
-        name: 'Formal shirt',
-        fields: ['Neck', 'Chest', 'Waist', 'Shoulder', 'Sleeve', 'Shirt length', 'Bicep', 'Cuff', 'Armhole', 'Front length', 'Back length', 'Wrist'],
-      },
-      {
-        name: 'Two-piece suit',
-        fields: ['Chest', 'Waist', 'Shoulder', 'Sleeve', 'Jacket length', 'Bicep', 'Armhole', 'Neck', 'Trouser waist', 'Hip', 'Thigh', 'Inseam', 'Outseam', 'Knee', 'Bottom'],
-      },
-    ],
-  },
+export const CUSTOM_GARMENT_VALUE = '__custom_garment__'
+
+export const ladiesGarments = [
+  'Blouse',
+  'Suit',
+  'Kurti',
+  'Lehenga',
+  'Gown',
+  'Anarkali',
+  'Salwar Kameez',
+  'Dress',
+  'Skirt',
+  'Palazzo',
+  'Sharara',
+  'Saree Blouse',
 ]
+
+export const measurementTemplates = [{
+  group: 'Ladies garments',
+  garments: [
+    {
+      name: 'Blouse',
+      fields: ['Bust/Chest', 'Waist', 'Shoulder', 'Sleeve Length', 'Armhole', 'Blouse Length', 'Front Neck Depth', 'Back Neck Depth', 'Under Bust'],
+    },
+    {
+      name: 'Suit',
+      fields: ['Bust', 'Waist', 'Hip', 'Shoulder', 'Sleeve Length', 'Top Length', 'Armhole', 'Neck', 'Front Neck Depth', 'Back Neck Depth', 'Trouser Waist', 'Trouser Hip', 'Inseam', 'Outseam'],
+    },
+    {
+      name: 'Kurti',
+      fields: ['Bust', 'Waist', 'Hip', 'Shoulder', 'Sleeve Length', 'Kurti Length', 'Armhole', 'Neck', 'Front Neck Depth', 'Back Neck Depth', 'Side Slit'],
+    },
+    {
+      name: 'Lehenga',
+      fields: ['Waist', 'Hip', 'Lehenga Length', 'Waist to Floor', 'Flare', 'Can-Can Length'],
+    },
+    {
+      name: 'Gown',
+      fields: ['Bust', 'Under Bust', 'Waist', 'Hip', 'Shoulder', 'Sleeve Length', 'Gown Length', 'Armhole', 'Neck', 'Front Neck Depth', 'Back Neck Depth'],
+    },
+    {
+      name: 'Anarkali',
+      fields: ['Bust', 'Waist', 'Hip', 'Shoulder', 'Sleeve Length', 'Anarkali Length', 'Armhole', 'Neck', 'Front Neck Depth', 'Back Neck Depth', 'Flare'],
+    },
+    {
+      name: 'Salwar Kameez',
+      fields: ['Bust', 'Waist', 'Hip', 'Shoulder', 'Sleeve Length', 'Kameez Length', 'Armhole', 'Neck', 'Trouser Waist', 'Trouser Hip', 'Trouser Length'],
+    },
+    {
+      name: 'Dress',
+      fields: ['Bust', 'Under Bust', 'Waist', 'Hip', 'Shoulder', 'Sleeve Length', 'Dress Length', 'Armhole', 'Neck', 'Front Neck Depth', 'Back Neck Depth', 'Apex to Waist', 'Across Back'],
+    },
+    {
+      name: 'Skirt',
+      fields: ['Waist', 'Hip', 'Skirt Length', 'Flare'],
+    },
+    {
+      name: 'Palazzo',
+      fields: ['Waist', 'Hip', 'Thigh', 'Inseam', 'Outseam', 'Bottom Opening'],
+    },
+    {
+      name: 'Sharara',
+      fields: ['Waist', 'Hip', 'Thigh', 'Inseam', 'Outseam', 'Sharara Length', 'Flare'],
+    },
+    {
+      name: 'Saree Blouse',
+      fields: ['Bust', 'Under Bust', 'Waist', 'Shoulder', 'Sleeve Length', 'Blouse Length', 'Armhole', 'Front Neck Depth', 'Back Neck Depth'],
+    },
+  ],
+}]
 
 export const measurementFields = Object.fromEntries(
   measurementTemplates.flatMap(({ garments }) => garments.map(({ name, fields }) => [name, fields])),
 )
 
 const orderGarmentAliases = {
-  'Formal shirt': ['Shirt', 'Formal shirt'],
-  'Two-piece suit': ['Suit/Blazer', 'Two-piece suit'],
-  'Kurta & trouser': ['Kurta', 'Trouser'],
-  'Silk blouse': ['Blouse'],
-  'Anarkali suit': ['Suit'],
-  'Evening dress': ['Dress'],
+  'Silk blouse': ['Blouse', 'Saree Blouse'],
+  'Anarkali suit': ['Anarkali', 'Suit'],
+  'Evening dress': ['Gown', 'Dress'],
+  'Saree blouse': ['Saree Blouse', 'Blouse'],
 }
 
 export function getMeasurementGarmentsForOrder(garment) {
   return orderGarmentAliases[garment] || [garment]
+}
+
+export function resolveGarmentName(selection, customName = '') {
+  return selection === CUSTOM_GARMENT_VALUE ? customName.trim() : String(selection || '').trim()
+}
+
+export function getGarmentSelection(garment) {
+  return ladiesGarments.includes(garment) ? garment : CUSTOM_GARMENT_VALUE
 }
 
 export function convertMeasurementValue(value, fromUnit, toUnit) {
@@ -95,8 +118,9 @@ export function convertMeasurementValues(values, fromUnit, toUnit) {
 
 export function copyMeasurementValues(profile) {
   const values = { ...profile.values }
-  if (profile.garment === 'Blouse') {
+  if (profile.garment === 'Blouse' || profile.garment === 'Saree Blouse') {
     const aliases = {
+      Bust: ['Bust/Chest'],
       'Bust/Chest': ['Bust'],
       'Sleeve Length': ['Sleeve'],
       'Blouse Length': ['Blouse length', 'Length'],

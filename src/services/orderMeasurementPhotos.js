@@ -96,7 +96,10 @@ export function createOrderMeasurementPhotoService({ clientProvider = getSupabas
     const { data, error } = await client.storage.from(BUCKET).upload(path, file, {
       contentType: file.type,
       cacheControl: '3600',
-      upsert: true,
+      // New paths include a per-selection UUID. Create-only uploads need only
+      // the scoped INSERT policy; Storage upsert also requires SELECT/UPDATE,
+      // which are intentionally limited to photos already linked in metadata.
+      upsert: false,
     })
     if (error) throw new Error('Supabase Storage could not save the measurement photo: ' + error.message, { cause: error })
 

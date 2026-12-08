@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(8);
+select extensions.plan(9);
 
 select extensions.ok(
   (select c.relrowsecurity from pg_class c where c.oid = 'public.tailorpro_customers'::regclass),
@@ -28,6 +28,19 @@ select extensions.is(
   (select file_size_limit::bigint from storage.buckets where id = 'order-measurement-photos'),
   10485760::bigint,
   'measurement photo bucket enforces a 10 MB limit'
+);
+select extensions.ok(
+  coalesce((
+    select count(*) = 4
+      and bool_and(position('split_part(objects.name' in coalesce(qual, '') || ' ' || coalesce(with_check, '')) > 0)
+      and bool_and(position('split_part(b.name' in coalesce(qual, '') || ' ' || coalesce(with_check, '')) = 0)
+      and bool_and(position('p.object_path = objects.name' in coalesce(qual, '') || ' ' || coalesce(with_check, '')) > 0 or policyname <> 'tailorpro_measurement_photos_read')
+    from pg_policies
+    where schemaname = 'storage'
+      and tablename = 'objects'
+      and policyname like 'tailorpro_measurement_photos_%'
+  ), false),
+  'measurement photo Storage policies qualify the outer object name'
 );
 
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at)

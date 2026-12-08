@@ -60,6 +60,11 @@ test('photo upload uses the private bucket and owner/order UUID path', async () 
 
   assert.equal(fake.uploads[0].bucket, 'order-measurement-photos')
   assert.equal(fake.uploads[0].path, 'businesses/' + businessId + '/orders/' + orderUuid + '/measurement/measurement-upload-1.png')
+  assert.deepEqual(fake.uploads[0].options, {
+    contentType: 'image/png',
+    cacheControl: '3600',
+    upsert: false,
+  })
   assert.deepEqual(fake.lookups[0], { table: 'tailorpro_businesses', filters: { owner_uid: owner.id } })
   assert.equal(photo.name, 'paper.png')
   assert.equal(photo.contentType, 'image/png')

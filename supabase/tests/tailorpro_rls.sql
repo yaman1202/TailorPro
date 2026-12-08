@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select extensions.plan(9);
+select extensions.plan(19);
 
 select extensions.ok(
   (select c.relrowsecurity from pg_class c where c.oid = 'public.tailorpro_customers'::regclass),
@@ -58,10 +58,70 @@ values
   ('b2c0f7f6-a976-4b0c-a4ef-38f900600021', 'owner-one-customer', 'Owner One', '111'),
   ('b2c0f7f6-a976-4b0c-a4ef-38f900600022', 'owner-two-customer', 'Owner Two', '222');
 
+insert into public.tailorpro_orders (
+  id, business_id, legacy_id, customer_id, customer, garment, due_date, amount, status, order_date
+)
+select
+  'b2c0f7f6-a976-4b0c-a4ef-38f900600031',
+  'b2c0f7f6-a976-4b0c-a4ef-38f900600021',
+  'owner-one-order', id, name, 'Blouse', current_date + 7, 100, 'New', current_date
+from public.tailorpro_customers where business_id = 'b2c0f7f6-a976-4b0c-a4ef-38f900600021';
+insert into public.tailorpro_orders (
+  id, business_id, legacy_id, customer_id, customer, garment, due_date, amount, status, order_date
+)
+select
+  'b2c0f7f6-a976-4b0c-a4ef-38f900600032',
+  'b2c0f7f6-a976-4b0c-a4ef-38f900600022',
+  'owner-two-order', id, name, 'Blouse', current_date + 7, 100, 'New', current_date
+from public.tailorpro_customers where business_id = 'b2c0f7f6-a976-4b0c-a4ef-38f900600022';
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'b2c0f7f6-a976-4b0c-a4ef-38f900600011', true);
 select extensions.is((select count(*)::integer from public.tailorpro_customers), 1, 'owner one sees only one customer');
 select extensions.is((select count(*)::integer from public.tailorpro_customers where legacy_id = 'owner-two-customer'), 0, 'owner one cannot read owner two customer');
+
+select extensions.lives_ok($$insert into storage.objects (bucket_id, name)
+  values ('order-measurement-photos', 'businesses/b2c0f7f6-a976-4b0c-a4ef-38f900600021/orders/b2c0f7f6-a976-4b0c-a4ef-38f900600031/measurement/measurement-test-photo.png')$$,
+  'authenticated business owner can insert a photo for their existing order');
+select extensions.is(
+  public.tailorpro_link_order_photo(
+    'b2c0f7f6-a976-4b0c-a4ef-38f900600021',
+    'b2c0f7f6-a976-4b0c-a4ef-38f900600031',
+    'businesses/b2c0f7f6-a976-4b0c-a4ef-38f900600021/orders/b2c0f7f6-a976-4b0c-a4ef-38f900600031/measurement/measurement-test-photo.png',
+    'measurement.png', 'image/png', 100, now(), null
+  ) ->> 'path',
+  'businesses/b2c0f7f6-a976-4b0c-a4ef-38f900600021/orders/b2c0f7f6-a976-4b0c-a4ef-38f900600031/measurement/measurement-test-photo.png',
+  'photo metadata attaches to the correct order'
+);
+select extensions.is((select count(*)::integer from storage.objects where bucket_id = 'order-measurement-photos'), 1, 'owner can read an existing linked photo');
+select extensions.is(
+  (public.tailorpro_link_order_photo(
+    'b2c0f7f6-a976-4b0c-a4ef-38f900600021',
+    'b2c0f7f6-a976-4b0c-a4ef-38f900600031',
+    'businesses/b2c0f7f6-a976-4b0c-a4ef-38f900600021/orders/b2c0f7f6-a976-4b0c-a4ef-38f900600031/measurement/measurement-test-photo.png',
+    'measurement.png', 'image/png', 100, now(), null
+  ) ->> 'path'),
+  'businesses/b2c0f7f6-a976-4b0c-a4ef-38f900600021/orders/b2c0f7f6-a976-4b0c-a4ef-38f900600031/measurement/measurement-test-photo.png',
+  'relinking the same photo path is idempotent'
+);
+select extensions.is((select count(*)::integer from public.tailorpro_orders where legacy_id = 'owner-one-order'), 1, 'photo retry does not duplicate the existing order');
+select extensions.is((select count(*)::integer from public.tailorpro_payments), 0, 'photo retry does not create a payment');
+
+select set_config('request.jwt.claim.sub', 'b2c0f7f6-a976-4b0c-a4ef-38f900600012', true);
+select extensions.throws_ok($$insert into storage.objects (bucket_id, name)
+  values ('order-measurement-photos', 'businesses/b2c0f7f6-a976-4b0c-a4ef-38f900600021/orders/b2c0f7f6-a976-4b0c-a4ef-38f900600031/measurement/measurement-wrong-owner.png')$$,
+  '42501', null, 'a different owner cannot upload into this business folder');
+select extensions.throws_ok($$insert into storage.objects (bucket_id, name)
+  values ('order-measurement-photos', 'businesses/b2c0f7f6-a976-4b0c-a4ef-38f900600022/orders/b2c0f7f6-a976-4b0c-a4ef-38f900600032/measurement/measurement-wrong-folder.png')$$,
+  '42501', null, 'owner one cannot upload into another business folder');
+select extensions.is((select count(*)::integer from storage.objects where bucket_id = 'order-measurement-photos'), 0, 'another owner cannot read the linked photo');
+reset role;
+
+set local role anon;
+select set_config('request.jwt.claim.sub', '', true);
+select extensions.throws_ok($$insert into storage.objects (bucket_id, name)
+  values ('order-measurement-photos', 'businesses/b2c0f7f6-a976-4b0c-a4ef-38f900600021/orders/b2c0f7f6-a976-4b0c-a4ef-38f900600031/measurement/measurement-anonymous.png')$$,
+  '42501', null, 'an unauthenticated user cannot upload a photo');
 reset role;
 
 select * from extensions.finish();

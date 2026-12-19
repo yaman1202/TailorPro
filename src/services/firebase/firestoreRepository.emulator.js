@@ -461,9 +461,10 @@ test('Firestore repository supports validated CRUD and settings operations', asy
 
   const measurement = {
     ...initialData.measurements[0],
+    garment: 'Blouse',
     id: 'crud-measurement',
     values: {
-      ...Object.fromEntries(measurementFields[initialData.measurements[0].garment].map((field) => [field, '40'])),
+      ...Object.fromEntries(measurementFields.Blouse.map((field) => [field, '40'])),
       'Pocket depth': '12',
     },
     unit: 'cm',
@@ -526,11 +527,12 @@ test('Firestore business writes persist after reload and owner reauthentication'
   })
   const measurement = {
     ...initialData.measurements[0],
+    garment: 'Blouse',
     id: 'persistence-measurement',
     customerId: customer.record.id,
     customer: customer.record.name,
     values: Object.fromEntries(
-      measurementFields[initialData.measurements[0].garment].map((field) => [field, '40']),
+      measurementFields.Blouse.map((field) => [field, '40']),
     ),
     version: 1,
     date: '2026-10-31',
@@ -734,8 +736,9 @@ test('measurement version keys prevent duplicate and concurrent versions', async
   const repository = createRepository()
   const measurement = {
     ...initialData.measurements[0],
+    garment: 'Blouse',
     id: 'version-key-first',
-    values: Object.fromEntries(measurementFields[initialData.measurements[0].garment].map((field) => [field, '40'])),
+    values: Object.fromEntries(measurementFields.Blouse.map((field) => [field, '40'])),
     version: 91,
     date: '2026-10-30',
   }

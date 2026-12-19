@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { X, Search, ChevronDown, Plus, ArrowUpRight, ArrowDownRight, Sparkles } from 'lucide-react'
+import { X, Search, Plus, ArrowUpRight, ArrowDownRight, Sparkles } from 'lucide-react'
 
 export function PageHeading({ eyebrow, title, description, action }) {
   return (
@@ -40,17 +40,7 @@ export function SearchBox({ value, onChange, placeholder = 'Search...' }) {
   )
 }
 
-export function Select({ value, onChange, children, ...props }) {
-  const { className = '', ...selectProps } = props
-  return (
-    <div className={`select-wrap ${className}`}>
-      <select value={value} onChange={onChange} {...selectProps}>
-        {children}
-      </select>
-      <ChevronDown size={15} aria-hidden="true" />
-    </div>
-  )
-}
+export { default as Select } from './SearchableSelect.jsx'
 
 export function Badge({ children, tone }) {
   const key = (tone || children || '').toLowerCase().replaceAll(' ', '-')

@@ -5,7 +5,26 @@ export const paymentTypes = ['Advance', 'Balance', 'Partial']
 
 export function toMinorUnits(value) {
   const amount = Number(value)
-  return Number.isFinite(amount) ? Math.round(amount * 100) : 0
+  return Number.isFinite(amount) ? Math.round((amount + Number.EPSILON) * 100) : 0
+}
+
+export function getOrderItemsTotal(items) {
+  if (!Array.isArray(items) || items.length === 0) return 0
+  const totalInMinorUnits = items.reduce((total, item) => {
+    const unitPrice = Number(item?.unitPrice)
+    const quantity = Number(item?.quantity)
+    if (!Number.isFinite(unitPrice) || unitPrice < 0 || !Number.isFinite(quantity) || quantity <= 0) return total
+    return total + Math.round(toMinorUnits(unitPrice) * quantity)
+  }, 0)
+  return totalInMinorUnits / 100
+}
+
+export function hasCompleteOrderItemPricing(items) {
+  return Array.isArray(items) && items.length > 0 && items.every((item) => (
+    item?.unitPrice !== '' && item?.unitPrice != null
+    && Number.isFinite(Number(item.unitPrice)) && Number(item.unitPrice) >= 0
+    && Number.isFinite(Number(item.quantity)) && Number(item.quantity) > 0
+  ))
 }
 
 export function normalizeMoney(value) {

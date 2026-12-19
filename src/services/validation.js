@@ -1,7 +1,10 @@
-import { measurementFields } from '../data/measurementTemplates.js'
+import { garmentLibraryError, measurementFields } from '../data/measurementTemplates.js'
 import {
   paymentMethods,
   paymentTypes,
+  getOrderItemsTotal,
+  hasCompleteOrderItemPricing,
+  toMinorUnits,
   validateOrderCreation,
   validateOrderUpdate,
   validatePayment,
@@ -62,7 +65,7 @@ export function validateCustomer(customer) {
   return result(errors)
 }
 
-export function validateMeasurement(measurement, { requireTemplateFields = true } = {}) {
+export function validateMeasurement(measurement, { requireTemplateFields = true, garmentTypes = [] } = {}) {
   const errors = []
   if (!validateId(measurement, 'Measurement', errors)) return result(errors)
   if (!hasText(measurement.customerId)) errors.push('Measurement customer is required.')
@@ -75,7 +78,7 @@ export function validateMeasurement(measurement, { requireTemplateFields = true 
   } else {
     if (Object.keys(measurement.values).length > 32) errors.push('A measurement profile cannot contain more than 32 fields.')
     const requiredFields = measurementFields[measurement.garment]
-    if (requireTemplateFields && !requiredFields) errors.push('Select a supported garment measurement template.')
+    if (requireTemplateFields && !requiredFields && !garmentTypes.some(type => type?.name === measurement.garment && !type.archived)) errors.push('Select a supported garment measurement template.')
     Object.entries(measurement.values).forEach(([field, value]) => {
       if (!hasText(field) || !numeric(value)) errors.push('Measurement values must be non-negative numbers.')
     })
@@ -99,6 +102,34 @@ export function validateOrder(order, { existing, payments = [], isImport = false
   if (!hasText(order.customerId)) errors.push('Order customer is required.')
   if (!hasText(order.customer)) errors.push('Order customer name is required.')
   if (!hasText(order.garment)) errors.push('Order garment is required.')
+  if (order.quantity !== undefined && !numeric(order.quantity, 0.01)) errors.push('Order quantity must be greater than zero.')
+  if (order.fabricDetails !== undefined && typeof order.fabricDetails !== 'string') errors.push('Order fabric details must be text.')
+  if (order.remarks !== undefined && typeof order.remarks !== 'string') errors.push('Order remarks must be text.')
+  if (order.items !== undefined) {
+    if (!Array.isArray(order.items) || order.items.length > 20) {
+      errors.push('Order items must be a list of up to 20 garments.')
+    } else {
+      order.items.forEach((item, index) => {
+        if (!isRecord(item) || !hasText(item.garment) || !numeric(item.quantity, 0.01)) {
+          errors.push('Each order item needs a garment name and a quantity greater than zero.')
+        }
+        if (item && item.fabricDetails !== undefined && typeof item.fabricDetails !== 'string') errors.push('Order item ' + (index + 1) + ' fabric details must be text.')
+        if (item && item.remarks !== undefined && typeof item.remarks !== 'string') errors.push('Order item ' + (index + 1) + ' remarks must be text.')
+        if (item && item.measurementId != null && !hasText(item.measurementId)) errors.push('Order item ' + (index + 1) + ' measurement profile reference must be text.')
+        if (item?.unitPrice != null && !numeric(item.unitPrice)) errors.push('Order item ' + (index + 1) + ' unit price must be a non-negative number.')
+        if (item?.measurementValues !== undefined) {
+          if (!isRecord(item.measurementValues) || Object.entries(item.measurementValues).some(([field, value]) => !hasText(field) || !numeric(value))) {
+            errors.push('Order item ' + (index + 1) + ' measurements must contain named, non-negative numeric values.')
+          }
+        }
+        if (item?.measurementUnit !== undefined && !['in', 'cm'].includes(item.measurementUnit)) errors.push('Order item ' + (index + 1) + ' measurement unit must be inches or centimetres.')
+      })
+      if (hasCompleteOrderItemPricing(order.items)
+        && toMinorUnits(getOrderItemsTotal(order.items)) !== toMinorUnits(order.amount)) {
+        errors.push('Order total must equal the sum of each garment price multiplied by its quantity.')
+      }
+    }
+  }
   if (order.measurementId != null && !hasText(order.measurementId)) errors.push('Order measurement profile reference must be text.')
   if (order.measurementPhoto != null && (!order.measurementPhoto || typeof order.measurementPhoto !== 'object' || Array.isArray(order.measurementPhoto))) errors.push('Order measurement photo metadata must be an object.')
   if (order.measurementPhoto != null) {
@@ -246,6 +277,11 @@ export function validateRelationships(data) {
 export function validateData(data, { allowLegacyMeasurements = false } = {}) {
   const errors = []
   if (!isRecord(data)) return result(['Backup data must be an object.'])
+  const garmentTypes = Array.isArray(data.garmentTypes) ? data.garmentTypes : []
+  if (data.garmentTypes !== undefined) {
+    const error = garmentLibraryError(data.garmentTypes)
+    if (error) errors.push(error)
+  }
   for (const collection of collections) {
     if (!Array.isArray(data[collection])) {
       errors.push(`${collection} must be an array.`)
@@ -269,7 +305,7 @@ export function validateData(data, { allowLegacyMeasurements = false } = {}) {
       let validation
       if (collection === 'customers') validation = validateCustomer(record)
       if (collection === 'measurements') {
-        validation = validateMeasurement(record, { requireTemplateFields: !allowLegacyMeasurements })
+        validation = validateMeasurement(record, { requireTemplateFields: !allowLegacyMeasurements, garmentTypes })
         const versionValidation = validateMeasurementVersionUniqueness(record, data.measurements, record.id)
         errors.push(...versionValidation.errors)
       }
@@ -300,13 +336,13 @@ export function validateData(data, { allowLegacyMeasurements = false } = {}) {
       errors.push(`Payments for order "${order.id}" exceed its total amount.`)
     }
   }
-  return result(errors)
+  return { ...result(errors), data }
 }
 
 export function validateEntity(collection, record, data, { existing, excludeId } = {}) {
   let validation
   if (collection === 'customers') validation = validateCustomer(record)
-  if (collection === 'measurements') validation = validateMeasurement(record)
+  if (collection === 'measurements') validation = validateMeasurement(record, { garmentTypes: data.garmentTypes })
   if (collection === 'orders') validation = validateOrder(record, { existing, payments: data.payments, customers: data.customers })
   if (collection === 'payments') {
     const order = data.orders.find((item) => item.id === record.orderId)

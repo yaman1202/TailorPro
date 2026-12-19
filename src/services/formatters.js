@@ -13,6 +13,7 @@ export function formatCurrency(value, currency = 'INR') {
   return new Intl.NumberFormat(getCurrencyLocale(currency), {
     style: 'currency',
     currency,
+    minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   }).format(Number(value) || 0)
 }

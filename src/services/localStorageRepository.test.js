@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { initialData } from '../data/initialData.js'
+import { initialData } from '../data/testFixtures.js'
 import { measurementFields } from '../data/measurementTemplates.js'
 import { createBackup, validateBackup } from './backupService.js'
 import { assertDataRepository, DataRepositoryError } from './dataRepository.js'
@@ -8,7 +8,7 @@ import { createLocalStorageRepository } from './localStorageRepository.js'
 
 const STORAGE_KEY = 'tailorpro-data-v1'
 
-function installStorage({ value = null, getError, setError } = {}) {
+function installStorage({ value = JSON.stringify(structuredClone(initialData)), getError, setError } = {}) {
   const state = { value, writes: 0, getError, setError }
   globalThis.window = {
     localStorage: {
@@ -58,7 +58,7 @@ test('completion records the outstanding balance before completing and never dup
     id: 'completion-payment-order',
     customerId: 'c1',
     customer: 'Aarav Mehta',
-    garment: 'Formal shirt',
+    garment: 'Blouse',
     tailor: 'Dev Patel',
     dueDate: '2026-11-15',
     amount: 1000,
@@ -88,7 +88,7 @@ test('already-paid orders complete without recording a duplicate payment', async
     id: 'completion-paid-order',
     customerId: 'c1',
     customer: 'Aarav Mehta',
-    garment: 'Formal shirt',
+    garment: 'Blouse',
     tailor: 'Dev Patel',
     dueDate: '2026-11-15',
     amount: 500,
@@ -121,7 +121,7 @@ test('creating an order with measurements saves and links the measurement in one
     id: 'order-with-measurements',
     customerId: 'c1',
     customer: 'Aarav Mehta',
-    garment: 'Formal shirt',
+    garment: 'Blouse',
     tailor: '',
     dueDate: '2026-11-15',
     amount: 1000,
@@ -129,12 +129,12 @@ test('creating an order with measurements saves and links the measurement in one
     status: 'New',
     createdAt: '2026-10-30',
   }
-  const template = measurementFields['Formal shirt']
+  const template = measurementFields['Blouse']
   const measurement = {
     id: 'measurement-for-new-order',
     customerId: order.customerId,
     customer: order.customer,
-    garment: 'Formal shirt',
+    garment: 'Blouse',
     date: order.createdAt,
     version: 1,
     unit: 'in',
@@ -191,7 +191,7 @@ test('new customer creation generates a unique ID and preserves existing custome
     id: 'new-customer-linked-order',
     customerId: created.record.id,
     customer: created.record.name,
-    garment: 'Formal shirt',
+    garment: 'Blouse',
     tailor: '',
     dueDate: '2026-11-15',
     amount: 1000,
@@ -213,7 +213,7 @@ test('domain operations create orders and advances atomically and guard statuses
     id: 'domain-order',
     customerId: 'c1',
     customer: 'Aarav Mehta',
-    garment: 'Formal shirt',
+    garment: 'Blouse',
     tailor: '',
     dueDate: '2026-11-15',
     amount: 1000,
@@ -253,7 +253,7 @@ test('domain operations create orders and advances atomically and guard statuses
     installStorage()
     const repository = createLocalStorageRepository()
     const loaded = await repository.load()
-    const profile = loaded.data.measurements[0]
+    const profile = loaded.data.measurements.find((item) => item.garment === 'Blouse')
 
     await assert.rejects(
       repository.updateRecord('measurements', profile.id, { values: { ...profile.values, Chest: '41' } }),
@@ -266,11 +266,11 @@ test('domain operations create orders and advances atomically and guard statuses
       version: profile.version + 1,
       values: Object.fromEntries(measurementFields[profile.garment].map((field) => [
         field,
-        field === 'Chest' ? '41' : profile.values[field] || '10',
+        field === 'Bust/Chest' ? '41' : profile.values[field] || '10',
       ])),
     }
     const created = await repository.addRecord('measurements', nextVersion)
-    assert.equal(created.data.measurements.find((item) => item.id === profile.id).values.Chest, profile.values.Chest)
+    assert.equal(created.data.measurements.find((item) => item.id === profile.id).values['Bust/Chest'], profile.values['Bust/Chest'])
     assert.equal(created.data.measurements.find((item) => item.id === nextVersion.id).version, nextVersion.version)
   })
 
@@ -283,7 +283,7 @@ test('domain operations create orders and advances atomically and guard statuses
       id: 'measurement-linked-order',
       customerId: measurement.customerId,
       customer: measurement.customer,
-      garment: 'Formal shirt',
+      garment: 'Blouse',
       measurementId: measurement.id,
       tailor: '',
       dueDate: '2026-11-15',
@@ -327,7 +327,7 @@ test('failed order-and-advance persistence never stores only one side of the ope
     id: 'atomic-failure-order',
     customerId: 'c1',
     customer: 'Aarav Mehta',
-    garment: 'Formal shirt',
+    garment: 'Blouse',
     tailor: '',
     dueDate: '2026-11-15',
     amount: 500,
@@ -365,7 +365,7 @@ test('LocalStorage serializes concurrent payments and cancellation against the l
     id: 'concurrent-local-order',
     customerId: 'c1',
     customer: 'Aarav Mehta',
-    garment: 'Formal shirt',
+    garment: 'Blouse',
     tailor: '',
     dueDate: '2026-11-15',
     amount: 1000,

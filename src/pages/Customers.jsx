@@ -228,7 +228,7 @@ export default function Customers() {
           </Select>
           <span className="result-count">{filtered.length} results</span>
         </div>
-        <DataTable columns={columns} rows={filtered} emptyMessage="No customers match your search." />
+        <DataTable columns={columns} rows={filtered} emptyMessage={customers.length ? 'No customers match your search.' : 'No customers yet. Add your first customer.'} />
       </TableFrame>
 
       {modalOpen && (

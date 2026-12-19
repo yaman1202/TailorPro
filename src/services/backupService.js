@@ -22,6 +22,7 @@ export function validateBackup(backup) {
 export function previewBackup(backup) {
   const validation = validateBackup(backup)
   const collections = ['customers', 'measurements', 'orders', 'payments', 'staff', 'inventory']
+  if (backup?.data?.garmentTypes !== undefined) collections.push('garmentTypes')
   const counts = Object.fromEntries(collections.map((collection) => [
     collection,
     Array.isArray(backup?.data?.[collection]) ? backup.data[collection].length : 0,

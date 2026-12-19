@@ -1,3 +1,4 @@
+import GarmentSelect from '../components/GarmentSelect.jsx'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Clock3, Pencil, Plus, Ruler, Trash2 } from 'lucide-react'
@@ -5,10 +6,10 @@ import useAppData from '../services/useAppData.jsx'
 import { getLocalDateKey } from '../services/formatters.js'
 import { AddButton, Badge, Button, FormField, Modal, PageHeading, SearchBox, Select, TableFrame } from '../components/UI.jsx'
 import DataTable from '../components/DataTable.jsx'
-import { convertMeasurementValues, copyMeasurementValues, measurementFields, measurementTemplates } from '../data/measurementTemplates.js'
+import { convertMeasurementValues, copyMeasurementValues, measurementFields } from '../data/measurementTemplates.js'
 import { validateEntity } from '../services/validation.js'
 
-const blankMeasurement = { customerId: null, garment: 'Shirt', unit: 'in', values: {} }
+const blankMeasurement = { customerId: null, garment: 'Blouse', unit: 'in', values: {} }
 const newCustomerOption = '__new_customer__'
 const blankCustomer = { name: '', phone: '', email: '', address: '', city: '' }
 
@@ -17,7 +18,7 @@ function initials(name) {
 }
 
 export default function Measurements() {
-  const { measurements, customers, orders, payments, staff, inventory, addRecord, createCustomer } = useAppData()
+  const { garmentTypes, measurements, customers, orders, payments, staff, inventory, addRecord, createCustomer } = useAppData()
   const [searchParams, setSearchParams] = useSearchParams()
   const [query, setQuery] = useState('')
   const [manualModalOpen, setManualModalOpen] = useState(false)
@@ -43,7 +44,7 @@ export default function Measurements() {
   const openNew = (profile) => {
     setForm({
       customerId: profile?.customerId || '',
-      garment: profile?.garment || 'Shirt',
+      garment: profile?.garment || 'Blouse',
       unit: profile?.unit || 'in',
       values: profile ? copyMeasurementValues(profile) : {},
     })
@@ -159,7 +160,7 @@ export default function Measurements() {
       unit: form.unit,
       values,
     }
-    const validation = validateEntity('measurements', { ...record, id: 'pending-measurement' }, { customers, measurements, orders, payments, staff, inventory })
+    const validation = validateEntity('measurements', { ...record, id: 'pending-measurement' }, { garmentTypes, customers, measurements, orders, payments, staff, inventory })
     if (!validation.valid) {
       setMeasurementFeedback(validation.error)
       return
@@ -211,11 +212,11 @@ export default function Measurements() {
     <div className="info-banner"><div className="info-icon"><Ruler size={18} /></div><div><strong>Every version is kept safe.</strong><p>Choose a garment-specific template, record in inches or centimetres, and save a new version without replacing fitting history.</p></div></div>
     <TableFrame title="Customer measurement status" note="A customer is marked done once a fitting profile has been saved">
       <div className="toolbar-inline"><SearchBox value={query} onChange={setQuery} placeholder="Search customer or garment..." /><span className="result-count">{customerMeasurementRows.filter((customer) => customer.measurementProfiles.length).length} done · {customerMeasurementRows.filter((customer) => !customer.measurementProfiles.length).length} not done</span></div>
-      <DataTable columns={customerStatusColumns} rows={customerMeasurementRows} emptyMessage="No customers match your search." />
+      <DataTable columns={customerStatusColumns} rows={customerMeasurementRows} emptyMessage={customers.length ? 'No customers match your search.' : 'No customers yet.'} />
     </TableFrame>
     <TableFrame title="Measurement profiles" note={`${measurements.length} saved fitting profiles`}>
       <div className="toolbar-inline"><SearchBox value={query} onChange={setQuery} placeholder="Search customer or garment..." /><span className="result-count">{filtered.length} profiles</span></div>
-      <DataTable columns={columns} rows={filtered} emptyMessage="No measurement profiles match your search." />
+      <DataTable columns={columns} rows={filtered} emptyMessage={measurements.length ? 'No measurement profiles match your search.' : 'No measurements yet. Add a measurement to start fitting history.'} />
     </TableFrame>
     {modalOpen && <Modal title="Save measurements" description="A new version will be created. Previous measurements are never replaced." onClose={closeMeasurementModal} wide><form onSubmit={save} className="form-stack">
       <div className="form-grid">
@@ -229,7 +230,7 @@ export default function Measurements() {
             }}
           >
             <option value="">Choose existing or new customer</option>
-            {customers.filter((customer) => !customer.archived || customer.id === selectedCustomerId).map((customer) => <option key={customer.id} value={customer.id}>{customer.name}</option>)}
+            {customers.filter((customer) => !customer.archived || customer.id === selectedCustomerId).map((customer) => <option key={customer.id} value={customer.id} data-search={customer.phone}>{customer.name}</option>)}
             <option value={newCustomerOption}>+ Add a new customer</option>
           </Select>
         </FormField>
@@ -248,7 +249,7 @@ export default function Measurements() {
       </div>}
       {selectedCustomerId && selectedCustomerId !== newCustomerOption && <>
       <div className="form-grid">
-        <FormField label="Garment profile"><Select value={form.garment} onChange={(event) => setGarment(event.target.value)}>{measurementTemplates.map(({ group, garments }) => <optgroup key={group} label={group}>{garments.map(({ name }) => <option key={name}>{name}</option>)}</optgroup>)}</Select></FormField>
+        <FormField label="Garment profile"><GarmentSelect value={form.garment} onSelect={setGarment} /></FormField>
         <FormField label="Measurement unit"><Select value={form.unit} onChange={(event) => setUnit(event.target.value)}><option value="in">Inches (in)</option><option value="cm">Centimetres (cm)</option></Select></FormField>
       </div>
       <div className="form-divider"><span>{form.garment} measurements</span><small>Enter any measurements · values in {form.unit === 'in' ? 'inches' : 'centimetres'}</small></div>

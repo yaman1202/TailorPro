@@ -8,10 +8,14 @@ service firebase.storage {
         && firestore.get(/databases/(default)/documents/businesses/$(businessId)).data.ownerUid == request.auth.uid;
     }
 
+    function orderExists(businessId, orderId) {
+      return firestore.exists(/databases/(default)/documents/businesses/$(businessId)/orders/$(orderId));
+    }
+
     match /businesses/{businessId}/orders/{orderId}/measurement/{fileName} {
-      allow read: if businessId == 'tailorpro-dev-802c' && isOwner(businessId);
-      allow create: if businessId == 'tailorpro-dev-802c'
-        && isOwner(businessId)
+      allow read: if isOwner(businessId);
+      allow create: if isOwner(businessId)
+        && orderExists(businessId, orderId)
         && fileName.matches('measurement-[A-Za-z0-9-]+\\.(jpg|png|webp)')
         && request.resource.size > 0
         && request.resource.size <= 10 * 1024 * 1024
@@ -19,7 +23,7 @@ service firebase.storage {
         && request.resource.metadata.orderId == orderId
         && request.resource.metadata.uploadedBy == request.auth.uid;
       allow update: if false;
-      allow delete: if businessId == 'tailorpro-dev-802c' && isOwner(businessId);
+      allow delete: if isOwner(businessId);
     }
 
     match /{allPaths=**} {

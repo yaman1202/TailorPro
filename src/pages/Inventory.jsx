@@ -86,10 +86,10 @@ export default function Inventory() {
         <form className="form-stack" onSubmit={save}>
           <FormField label="Item name"><input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="e.g. Cotton poplin — white" /></FormField>
           <div className="form-grid">
-            <FormField label="Category"><select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })}><option>Fabric</option><option>Accessory</option></select></FormField>
+            <FormField label="Category"><Select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })}><option>Fabric</option><option>Accessory</option></Select></FormField>
             <FormField label="SKU"><input required value={form.sku} onChange={(event) => setForm({ ...form, sku: event.target.value })} /></FormField>
             <FormField label="Quantity"><input type="number" required min="0" step="any" value={form.quantity} onChange={(event) => setForm({ ...form, quantity: event.target.value })} /></FormField>
-            <FormField label="Unit"><select value={form.unit} onChange={(event) => setForm({ ...form, unit: event.target.value })}><option>metres</option><option>pieces</option><option>spools</option><option>rolls</option></select></FormField>
+            <FormField label="Unit"><Select value={form.unit} onChange={(event) => setForm({ ...form, unit: event.target.value })}><option>metres</option><option>pieces</option><option>spools</option><option>rolls</option></Select></FormField>
             <FormField label="Low-stock threshold"><input type="number" required min="0" step="any" value={form.reorderAt} onChange={(event) => setForm({ ...form, reorderAt: event.target.value })} /></FormField>
             <FormField label={`Unit cost (${settings.currency})`}><input type="number" required min="0" step="0.01" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} /></FormField>
           </div>

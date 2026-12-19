@@ -1,6 +1,7 @@
 import { getAuth } from 'firebase/auth'
+import { FIREBASE_BUSINESS_ID } from './firebaseBusinessConfig.js'
 
-export const FIRESTORE_BUSINESS_ID = import.meta.env?.VITE_FIREBASE_BUSINESS_ID || 'tailorpro-dev-802c2'
+export const FIRESTORE_BUSINESS_ID = FIREBASE_BUSINESS_ID
 
 export async function getOwnerFirestore() {
   const { default: firebaseApp } = await import('./firebaseApp.js')

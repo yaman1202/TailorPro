@@ -4,8 +4,13 @@ import {
   convertMeasurementValue,
   convertMeasurementValues,
   copyMeasurementValues,
+  CUSTOM_GARMENT_VALUE,
   getMeasurementGarmentsForOrder,
+  getGarmentSelection,
+  ladiesGarments,
+  measurementTemplates,
   measurementFields,
+  resolveGarmentName,
 } from './measurementTemplates.js'
 
 test('garment templates use distinct professional field sets', () => {
@@ -13,16 +18,14 @@ test('garment templates use distinct professional field sets', () => {
     'Bust/Chest', 'Waist', 'Shoulder', 'Sleeve Length', 'Armhole',
     'Blouse Length', 'Front Neck Depth', 'Back Neck Depth', 'Under Bust',
   ])
-  assert.deepEqual(measurementFields.Shirt, [
-    'Chest', 'Waist', 'Shoulder', 'Neck/Collar', 'Sleeve Length',
-    'Shirt Length', 'Bicep', 'Cuff',
-  ])
-  assert.deepEqual(measurementFields.Trouser, [
-    'Waist', 'Hip', 'Thigh', 'Knee', 'Bottom', 'Inseam', 'Outseam', 'Crotch',
-  ])
-  assert.deepEqual(measurementFields['Suit/Blazer'], [
-    'Chest', 'Waist', 'Shoulder', 'Sleeve', 'Jacket Length', 'Back Width', 'Armhole', 'Neck',
-  ])
+  assert.ok(measurementFields.Kurti.includes('Kurti Length'))
+  assert.ok(measurementFields.Lehenga.includes('Waist to Floor'))
+  assert.ok(measurementFields.Gown.includes('Gown Length'))
+  assert.ok(ladiesGarments.includes('Other / Custom Garment') === false)
+  assert.equal(Object.hasOwn(measurementFields, 'Shirt'), false)
+  assert.equal(Object.hasOwn(measurementFields, 'Trouser'), false)
+  assert.equal(Object.hasOwn(measurementFields, 'Suit/Blazer'), false)
+  assert.equal(measurementTemplates.every(({ group }) => group === 'Ladies garments'), true)
 })
 
 test('measurement values convert accurately between inches and centimetres', () => {
@@ -36,11 +39,16 @@ test('measurement values convert accurately between inches and centimetres', () 
   assert.equal(convertMeasurementValue('not-a-number', 'in', 'cm'), 'not-a-number')
 })
 
-test('order garment aliases find previous corresponding measurement profiles', () => {
-  assert.deepEqual(getMeasurementGarmentsForOrder('Formal shirt'), ['Shirt', 'Formal shirt'])
-  assert.deepEqual(getMeasurementGarmentsForOrder('Two-piece suit'), ['Suit/Blazer', 'Two-piece suit'])
-  assert.deepEqual(getMeasurementGarmentsForOrder('Kurta & trouser'), ['Kurta', 'Trouser'])
-  assert.deepEqual(getMeasurementGarmentsForOrder('Trouser'), ['Trouser'])
+test('lady garment profiles include related blouse, suit and dress history', () => {
+  assert.deepEqual(getMeasurementGarmentsForOrder('Silk blouse'), ['Blouse', 'Saree Blouse'])
+  assert.deepEqual(getMeasurementGarmentsForOrder('Anarkali suit'), ['Anarkali', 'Suit'])
+  assert.deepEqual(getMeasurementGarmentsForOrder('Evening dress'), ['Gown', 'Dress'])
+})
+
+test('custom garment choice resolves a staff-entered name and historical garments remain editable as custom', () => {
+  assert.equal(resolveGarmentName(CUSTOM_GARMENT_VALUE, '  Aari Work Lehenga  '), 'Aari Work Lehenga')
+  assert.equal(getGarmentSelection('Aari Work Lehenga'), CUSTOM_GARMENT_VALUE)
+  assert.equal(resolveGarmentName('Kurti'), 'Kurti')
 })
 
 test('copying an older blouse profile maps renamed template fields and keeps custom details', () => {

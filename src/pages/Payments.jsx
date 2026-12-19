@@ -132,7 +132,7 @@ export default function Payments() {
         </Select>
         <span className="result-count">{filtered.length} transactions</span>
       </div>
-      <DataTable columns={columns} rows={filtered} emptyMessage="No payments match your search." />
+      <DataTable columns={columns} rows={filtered} emptyMessage={payments.length ? 'No payments match your search.' : 'No payments recorded yet.'} />
     </TableFrame>
     {modalOpen && (
       <Modal title="Record a payment" description="Payments are linked to an order and reflected in its balance." onClose={() => setModalOpen(false)}>
@@ -141,7 +141,7 @@ export default function Payments() {
             <Select required value={form.orderId} onChange={(event) => { setForm({ ...form, orderId: event.target.value, amount: '' }); setPaymentError('') }}>
               <option value="">Select an order</option>
               {orders.filter((order) => canAcceptPayment(order, payments)).map((order) => (
-                <option key={order.id} value={order.id}>
+                <option key={order.id} value={order.id} data-search={customers.find(customer => customer.id === order.customerId)?.phone}>
                   {order.id} · {order.customer} · balance {money(getOrderBalance(order, payments))}
                 </option>
               ))}

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, CirclePlus, Clock3, Scissors, Sparkles } from 'lucide-react'
 import useAppData from '../services/useAppData.jsx'
 import { formatCurrency, getCurrencyLocale, getLocalDateKey } from '../services/formatters.js'
-import { getNonCancelledOrderValue, getPaidInPeriod } from '../services/orderAccounting.js'
+import { getOutstandingBalance, getNonCancelledOrderValue, getPaidInPeriod } from '../services/orderAccounting.js'
 import { activeOrderStatuses, isActiveOrder, isCancelledOrder } from '../services/orderWorkflow.js'
 import { Badge, Card, Modal, PageHeading, Trend } from '../components/UI.jsx'
 import AnimatedNumber from '../components/AnimatedNumber.jsx'
@@ -77,7 +77,8 @@ function YearCalendar({ year, orders, onYearChange }) {
 function RevenueChart({ currency, data, money }) {
   const [hoveredIndex, setHoveredIndex] = useState(null)
   const maxValue = Math.max(0, ...data.map((month) => month.total))
-  const scaleMax = maxValue ? Math.ceil(maxValue / 1000) * 1000 : 1000
+  if (!maxValue) return <div className="empty-state">No payments recorded this year.</div>
+  const scaleMax = Math.ceil(maxValue / 1000) * 1000
   const points = data.map((month, index) => `${index * (748 / (data.length - 1))},${140 - (month.total / scaleMax) * 115}`).join(' ')
   const area = `0,140 ${points} 748,140`
   const axis = new Intl.NumberFormat(getCurrencyLocale(currency), { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 0 })
@@ -193,15 +194,13 @@ export default function Dashboard() {
     return value >= weekStart && value <= now
   }
 
-  const isDemo = !orders.length && !customers.length && !payments.length && !measurements.length
-  const demoRevenueByMonth = [6500, 8200, 7200, 9800, 11100, 9000, 13500, 12400, 14800, 13200, 16000, 12500]
   const revenueByMonth = Array.from({ length: 12 }, (_, index) => {
     const date = new Date(now.getFullYear(), index, 1)
     const key = monthKey(date)
     return {
       key,
       label: date.toLocaleDateString('en-IN', { month: 'short' }),
-      total: isDemo ? demoRevenueByMonth[index] : getPaidInPeriod(payments, key),
+      total: getPaidInPeriod(payments, key),
     }
   })
 
@@ -225,8 +224,7 @@ export default function Dashboard() {
   const orderCount = (status) => orders.filter((order) => order.status === status).length
   const activeStatuses = activeOrderStatuses
   const statusColors = ['#355c7d', '#c49a58', '#6c7a89', '#2e7d63', '#7a5c8e', '#c06c5c']
-  const demoStatusCounts = { New: 2, Confirmed: 2, Assigned: 1, Stitching: 2, 'Quality Check': 1, Ready: 0 }
-  const statusCount = (status) => isDemo ? demoStatusCounts[status] || 0 : orderCount(status)
+  const statusCount = (status) => orderCount(status)
   const statusTotal = activeStatuses.reduce((sum, status) => sum + statusCount(status), 0)
   let statusProgress = 0
   const statusGradient = statusTotal ? activeStatuses.map((status, index) => {
@@ -236,18 +234,18 @@ export default function Dashboard() {
   }).join(', ') : '#efeee9 0% 100%'
 
   const productionOrders = orders.filter((order) => ['Stitching', 'Quality Check', 'Ready'].includes(order.status)).length
-  const productionProgress = isDemo ? 75 : activeOrders.length ? Math.round(productionOrders / activeOrders.length * 100) : 0
-  const newClients = isDemo ? 4 : clientsThisWeek
-  const newMeasurements = isDemo ? 15 : measurementsThisWeek
-  const activeOrdersCount = isDemo ? 3 : activeOrders.length
-  const todayRevenue = isDemo ? 12500 : receivedToday
-  const revenueTrend = isDemo ? 12 : receivedYesterday ? Math.round((receivedToday - receivedYesterday) / receivedYesterday * 100) : null
-  const sparklineValues = isDemo ? [4200, 6100, 5600, 8800, 7200, 10400, 12500] : dailyRevenue
-  const readyOrderCount = isDemo ? 2 : finishedOrders
-  const averageValue = isDemo ? 3500 : averageOrderValue
+  const productionProgress = activeOrders.length ? Math.round(productionOrders / activeOrders.length * 100) : 0
+  const newClients = clientsThisWeek
+  const newMeasurements = measurementsThisWeek
+  const activeOrdersCount = activeOrders.length
+  const todayRevenue = receivedToday
+  const revenueTrend = receivedYesterday ? Math.round((receivedToday - receivedYesterday) / receivedYesterday * 100) : null
+  const sparklineValues = dailyRevenue
+  const readyOrderCount = finishedOrders
+  const averageValue = averageOrderValue
   const dateLabel = now.toLocaleDateString('en-IN', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).toUpperCase()
   const greeting = getGreeting(now.getHours())
-  const ownerFirstName = (settings.owner || 'Yaman Renuka').trim().split(/\s+/)[0]
+  const ownerFirstName = (settings.owner || 'Owner').trim().split(/\s+/)[0]
 
   return (
     <>
@@ -256,14 +254,12 @@ export default function Dashboard() {
         title={`${greeting}, ${ownerFirstName}`}
         description="Here’s what’s happening at your atelier today."
         action={
-          <Link className="button button-primary dashboard-create-order" to="/orders">
+          <Link className="button button-primary dashboard-create-order" to="/orders?open=create">
             <CirclePlus size={18} />
             Create an order
           </Link>
         }
       />
-
-      {isDemo && <div className="dashboard-demo-note">Illustrative demo data · Add workspace activity to see your live figures.</div>}
 
       <div className="stats-grid">
         <Link className="dashboard-stat-link" to="/orders?filter=active" aria-label="View active orders">
@@ -334,6 +330,7 @@ export default function Dashboard() {
             )}
             <span>received today</span>
           </div>
+          <p className="form-hint">Outstanding balance · {money(getOutstandingBalance(orders, payments))}</p>
           <RevenueChart currency={settings.currency} data={revenueByMonth} money={money} />
         </Card>
 
@@ -360,7 +357,7 @@ export default function Dashboard() {
             </div>
           </div>
           <div className="status-foot">
-            <span>{isDemo ? 'Illustrative sample workload' : 'Live workspace workload'}</span>
+            <span>Live workspace workload</span>
             <span className="pulse-dot" />
           </div>
         </Card>
@@ -381,6 +378,7 @@ export default function Dashboard() {
                 <tr><th>ORDER</th><th>CUSTOMER</th><th>GARMENT</th><th>DUE DATE</th><th>STATUS</th><th>AMOUNT</th></tr>
               </thead>
               <tbody>
+                {!recentOrders.length && <tr><td colSpan={6}>No orders yet. <Link className="order-link" to="/orders?open=create">Create an order</Link></td></tr>}
                 {recentOrders.map((order) => (
                   <tr key={order.id}>
                     <td><Link className="order-link" to={`/orders/${order.id}`}>{order.id}</Link></td>

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Award, CheckCircle2, Pencil, Phone, Scissors, Sparkles, Trash2, UserRoundPlus } from 'lucide-react'
 import useAppData from '../services/useAppData.jsx'
-import { AddButton, Badge, Button, Card, FormField, Modal, PageHeading, SearchBox, TableFrame } from '../components/UI.jsx'
+import { AddButton, Badge, Button, Card, FormField, Modal, PageHeading, SearchBox, Select, TableFrame } from '../components/UI.jsx'
 import DataTable from '../components/DataTable.jsx'
 import { isActiveOrder } from '../services/orderWorkflow.js'
 import { validateDeletion, validateEntity } from '../services/validation.js'
@@ -79,10 +79,10 @@ export default function Staff() {
       <Modal title={editing ? 'Edit team member' : 'Add team member'} description="Keep your studio roster up to date." onClose={() => setModalOpen(false)}>
         <form className="form-stack" onSubmit={save}>
           <FormField label="Full name"><input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="e.g. Kavita Rao" /></FormField>
-          <FormField label="Role"><select value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value })}>{roles.map((role) => <option key={role}>{role}</option>)}</select></FormField>
+          <FormField label="Role"><Select value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value })}>{roles.map((role) => <option key={role}>{role}</option>)}</Select></FormField>
           <FormField label="Phone number"><input required type="tel" value={form.phone} onChange={(event) => setForm({ ...form, phone: event.target.value })} /></FormField>
           <FormField label="Email address"><input type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} /></FormField>
-          <FormField label="Availability"><select value={form.active ? 'yes' : 'no'} onChange={(event) => setForm({ ...form, active: event.target.value === 'yes' })}><option value="yes">Active</option><option value="no">Away</option></select></FormField>
+          <FormField label="Availability"><Select value={form.active ? 'yes' : 'no'} onChange={(event) => setForm({ ...form, active: event.target.value === 'yes' })}><option value="yes">Active</option><option value="no">Away</option></Select></FormField>
           {formError && <p className="customer-feedback customer-feedback-error" role="alert">{formError}</p>}
           <div className="modal-actions">
             <Button type="button" variant="secondary" disabled={saving} onClick={() => setModalOpen(false)}>Cancel</Button>

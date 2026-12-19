@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 function formatValue(value, { currency, style, suffix }) {
   const options = style === 'currency'
-    ? { style: 'currency', currency, maximumFractionDigits: 2 }
+    ? { style: 'currency', currency, minimumFractionDigits: 0, maximumFractionDigits: 2 }
     : { maximumFractionDigits: 0 }
   const formatted = new Intl.NumberFormat('en-IN', options).format(value)
   return `${formatted}${suffix || ''}`

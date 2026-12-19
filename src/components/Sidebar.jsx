@@ -19,7 +19,7 @@ import {
 import useAppData from '../services/useAppData.jsx'
 import useAuth from '../services/useAuth.jsx'
 import { isActiveOrder } from '../services/orderWorkflow.js'
-import { getAuthErrorMessage } from '../services/firebase/authHelpers.js'
+import { getAuthErrorMessage } from '../services/authService.js'
 
 const sections = [
   {
@@ -74,9 +74,9 @@ export default function Sidebar({ open, onClose }) {
         </div>
 
         <button type="button" className="workspace-switch" onClick={() => { navigate('/settings'); onClose() }}>
-          <span className="workspace-avatar">{(settings.businessName || 'Atelier TailorPro')[0]}</span>
+          <span className="workspace-avatar">{(settings.businessName || 'TailorPro')[0]}</span>
           <div>
-            <strong>{settings.businessName || 'Atelier TailorPro'}</strong>
+            <strong>{settings.businessName || 'TailorPro'}</strong>
             <span className="plan-badge">Atelier Pro</span>
           </div>
           <ChevronRight size={15} />

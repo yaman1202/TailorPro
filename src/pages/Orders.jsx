@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ChevronDown, Clock3, Coins, Eye, Pencil, Ruler, Scissors, Trash2, TrendingUp } from 'lucide-react'
+import { ChevronDown, Clock3, Coins, Download, Eye, Pencil, Ruler, Scissors, Trash2, TrendingUp } from 'lucide-react'
 import useAppData from '../services/useAppData.jsx'
 import { formatCurrency } from '../services/formatters.js'
 import { getNonCancelledOrderValue, getOrderBalance, getTotalPaid } from '../services/orderAccounting.js'
@@ -15,9 +15,9 @@ import { validateDeletion } from '../services/validation.js'
 const quickStatusChips = ['All status', 'Active orders', 'New', 'Stitching', 'Quality Check', 'Ready', 'Completed']
 
 export default function Orders() {
-  const { orders, measurements, payments, settings, transitionOrder, completeOrderWithPayment, deleteRecord } = useAppData()
+  const { orders, customers, measurements, payments, settings, transitionOrder, completeOrderWithPayment, deleteRecord } = useAppData()
   const money = (value) => formatCurrency(value, settings.currency)
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const requestedStatus = searchParams.get('status')
   const initialStatus = searchParams.get('filter') === 'active'
     ? 'Active orders'
@@ -29,12 +29,14 @@ export default function Orders() {
   const [completionOrder, setCompletionOrder] = useState(null)
   const [completingOrder, setCompletingOrder] = useState(false)
   const [expandedMeasurementOrder, setExpandedMeasurementOrder] = useState(null)
-  const [modalOpen, setModalOpen] = useState(false)
+  const [modalOpen, setModalOpen] = useState(searchParams.get('open') === 'create')
   const [editing, setEditing] = useState(null)
   const [feedback, setFeedback] = useState(null)
+  const [pdfDownloadingOrder, setPdfDownloadingOrder] = useState('')
 
   const filtered = useMemo(() => orders.filter((order) => {
-    const matchesSearch = `${order.id} ${order.customer} ${order.garment}`.toLowerCase().includes(query.toLowerCase())
+    const garments = (order.items || []).map((item) => item.garment).join(' ')
+    const matchesSearch = `${order.id} ${order.customer} ${order.garment} ${garments}`.toLowerCase().includes(query.toLowerCase())
     const matchesStatus = statusFilter === 'All status'
       || (statusFilter === 'Active orders' ? activeOrderStatuses.includes(order.status) : order.status === statusFilter)
     return matchesSearch && matchesStatus
@@ -82,6 +84,27 @@ export default function Orders() {
       return ''
     }
     return result.error
+  }
+
+  const downloadPdf = async (order) => {
+    if (pdfDownloadingOrder) return
+    setPdfDownloadingOrder(order.id)
+    setFeedback(null)
+    try {
+      const { downloadOrderPdf } = await import('../services/orderPdfService.js')
+      await downloadOrderPdf({
+        order,
+        customer: customers.find((item) => item.id === order.customerId),
+        payments,
+        measurements,
+        settings,
+      })
+      setFeedback({ type: 'success', text: 'Order PDF downloaded for ' + order.id + '.' })
+    } catch (error) {
+      setFeedback({ type: 'error', text: error.message || 'The order PDF could not be generated.' })
+    } finally {
+      setPdfDownloadingOrder('')
+    }
   }
 
   const remove = async (order) => {
@@ -162,7 +185,7 @@ export default function Orders() {
         </div>
       ),
     },
-    { key: 'garment', label: 'GARMENT', render: (order) => <strong>{order.garment}</strong> },
+    { key: 'garment', label: 'GARMENT', render: (order) => <strong>{order.garment}{order.items?.length > 1 ? ` +${order.items.length - 1}` : ''}</strong> },
     {
       key: 'tailor',
       label: 'ASSIGNED TAILOR',
@@ -224,13 +247,25 @@ export default function Orders() {
     {
       key: 'actions',
       label: '',
-      render: (order) => (
-        <span className="row-actions">
-          <Link title="View order" aria-label="View order" to={`/orders/${order.id}`}><Eye size={15} /></Link>
-          <button title="Edit order" aria-label="Edit order" onClick={() => openEdit(order)}><Pencil size={15} /></button>
-          <button title="Delete order" aria-label="Delete order" onClick={() => remove(order)}><Trash2 size={15} /></button>
-        </span>
-      ),
+      render: (order) => {
+        const deletion = validateDeletion('orders', order, { payments })
+        return (
+          <span className="row-actions">
+            <Link title="View order" aria-label="View order" to={`/orders/${order.id}`}><Eye size={15} /></Link>
+            <button type="button" title="Download order PDF" aria-label="Download order PDF" disabled={Boolean(pdfDownloadingOrder)} onClick={() => downloadPdf(order)}><Download size={15} /></button>
+            <button type="button" title="Edit order" aria-label="Edit order" onClick={() => openEdit(order)}><Pencil size={15} /></button>
+            <button
+              type="button"
+              disabled={!deletion.valid}
+              title={deletion.valid ? `Delete order ${order.id}` : deletion.error}
+              aria-label={deletion.valid ? `Delete order ${order.id}` : `Cannot delete order ${order.id}`}
+              onClick={() => remove(order)}
+            >
+              <Trash2 size={15} />
+            </button>
+          </span>
+        )
+      },
     },
   ]
 
@@ -300,7 +335,7 @@ export default function Orders() {
         <DataTable
           columns={columns}
           rows={sortedOrders}
-          emptyMessage="No orders match your filters."
+          emptyMessage={orders.length ? 'No orders match your filters.' : 'No orders yet. Create an order to get started.'}
           expandedRowIds={expandedMeasurementOrder ? [expandedMeasurementOrder] : []}
           renderExpandedRow={renderMeasurementPanel}
         />
@@ -320,7 +355,14 @@ export default function Orders() {
       {modalOpen && (
         <OrderFormModal
           editing={editing}
-          onClose={() => setModalOpen(false)}
+          onClose={() => {
+            setModalOpen(false)
+            if (searchParams.get('open') === 'create') {
+              const next = new URLSearchParams(searchParams)
+              next.delete('open')
+              setSearchParams(next, { replace: true })
+            }
+          }}
         />
       )}
     </>

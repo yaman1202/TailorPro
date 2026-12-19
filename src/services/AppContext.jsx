@@ -79,6 +79,12 @@ export function AppProvider({ children, repository: providedRepository }) {
     }
   }, [repository, handleRepositoryError])
 
+  const changeGarment = useCallback(async (action, item) => {
+    const result = await repository.changeGarment(action, item)
+    setData(result.data)
+    return result.record
+  }, [repository])
+
   const createCustomer = useCallback(async (record) => {
     try {
       const result = await repository.addRecord('customers', record)
@@ -126,10 +132,16 @@ export function AppProvider({ children, repository: providedRepository }) {
 
       if (orderBeingDeleted?.measurementPhoto?.path) {
         try {
-          const { deleteOrderMeasurementPhoto } = await import('./firebase/orderMeasurementPhotos.js')
+          const { deleteOrderMeasurementPhoto } = await import('./orderMeasurementPhotos.js')
           await deleteOrderMeasurementPhoto(orderBeingDeleted.measurementPhoto.path)
         } catch (cleanupError) {
-          console.error('Order was deleted, but its measurement photo could not be removed from Firebase Storage:', cleanupError)
+          setStorageState({
+            status: 'operation-error',
+            error: `Order ${id} was deleted, but its measurement photo remains in private Supabase Storage at ${orderBeingDeleted.measurementPhoto.path}. Owner cleanup is required. ${cleanupError.message || ''}`.trim(),
+            errorType: 'storage-cleanup',
+            operation: 'delete photo cleanup',
+            raw: null,
+          })
         }
       }
       return true
@@ -138,6 +150,13 @@ export function AppProvider({ children, repository: providedRepository }) {
       return false
     }
   }, [repository, data, handleRepositoryError])
+
+  const getOrder = useCallback(async (id) => {
+    const result = await repository.load()
+    if (result.data) setData(result.data)
+    if (result.status === 'ready') setStorageState({ status: 'ready', error: '', raw: null })
+    return result.data?.orders?.find((order) => order.id === id) || null
+  }, [repository])
 
   const createOrder = useCallback(async (order, optionalInitialPayment, optionalMeasurement) => {
     try {
@@ -247,11 +266,13 @@ export function AppProvider({ children, repository: providedRepository }) {
     dataReady: Boolean(data),
     storageState,
     addRecord,
+    changeGarment,
     createCustomer,
     archiveCustomer,
     updateRecord,
     deleteRecord,
     createOrder,
+    getOrder,
     updateOrder,
     transitionOrder,
     completeOrderWithPayment,
@@ -260,7 +281,7 @@ export function AppProvider({ children, repository: providedRepository }) {
     updateSettings,
     replaceData,
     retryStorageSave,
-  }), [data, storageState, addRecord, createCustomer, archiveCustomer, updateRecord, deleteRecord, createOrder, updateOrder, transitionOrder, completeOrderWithPayment, recordPayment, exportBackup, updateSettings, replaceData, retryStorageSave])
+  }), [data, storageState, changeGarment, addRecord, createCustomer, archiveCustomer, updateRecord, deleteRecord, createOrder, getOrder, updateOrder, transitionOrder, completeOrderWithPayment, recordPayment, exportBackup, updateSettings, replaceData, retryStorageSave])
 
   return <AppDataContext.Provider value={value}>{children}</AppDataContext.Provider>
 }

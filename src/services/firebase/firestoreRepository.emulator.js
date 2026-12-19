@@ -5,7 +5,7 @@ import {
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing'
 import { doc, getDoc, setDoc } from 'firebase/firestore'
-import { initialData } from '../../data/initialData.js'
+import { initialData } from '../../data/testFixtures.js'
 import { measurementFields } from '../../data/measurementTemplates.js'
 import { createBackup, previewBackup } from '../backupService.js'
 import { FirestoreRepository } from '../firestoreRepository.js'
@@ -95,7 +95,7 @@ function makeOrder(id, overrides = {}) {
     id,
     customerId: 'c1',
     customer: 'Aarav Mehta',
-    garment: 'Formal shirt',
+    garment: 'Blouse',
     tailor: '',
     dueDate: '2026-11-15',
     amount: 1000,
@@ -210,7 +210,7 @@ test('invalid cloud records and broken relationships are rejected', async () => 
         id: 'orphan-order',
         customerId: 'missing-customer',
         customer: 'Missing Customer',
-        garment: 'Formal shirt',
+        garment: 'Blouse',
         tailor: '',
         dueDate: '2026-11-02',
         amount: 100,
@@ -616,12 +616,12 @@ test('order creation saves its new garment measurement profile atomically', asyn
   await seedData()
   const repository = createRepository()
   const order = makeOrder('order-with-inline-measurements')
-  const fields = measurementFields['Formal shirt']
+  const fields = measurementFields['Blouse']
   const measurement = {
     id: 'inline-order-measurement',
     customerId: order.customerId,
     customer: order.customer,
-    garment: 'Formal shirt',
+    garment: 'Blouse',
     date: order.createdAt,
     version: 1,
     unit: 'in',
@@ -792,4 +792,35 @@ test('customer archival lifecycle protects historical relationships and restrict
   assert.equal(restored.archived, false)
   const orderAfterRestore = await repository.createOrder(orderOnArchived)
   assert.equal(orderAfterRestore.record.id, orderOnArchived.id)
+})
+
+
+test('Firestore order creation retries are idempotent and photo metadata remains valid', async () => {
+  await seedData()
+  const repository = createRepository()
+  const order = makeOrder('idempotent-create-order', { amount: 700, advance: 150 })
+  const payment = makePayment('idempotent-create-advance', order, 150, { type: 'Advance' })
+
+  const first = await repository.createOrder(order, payment)
+  assert.equal(first.record.id, order.id)
+  const retried = await repository.createOrder(order, payment)
+  assert.equal(retried.idempotent, true)
+  assert.equal(retried.data.orders.filter((entry) => entry.id === order.id).length, 1)
+  assert.equal(retried.data.payments.filter((entry) => entry.id === payment.id).length, 1)
+  await assert.rejects(
+    repository.createOrder({ ...order, amount: 800 }, payment),
+    /already contains a record/i,
+  )
+
+  const photoOrder = makeOrder('photo-metadata-order')
+  await repository.createOrder(photoOrder)
+  const photo = {
+    path: `businesses/${businessId}/orders/${photoOrder.id}/measurement/measurement-test-1.jpg`,
+    name: 'measurement-test-1.jpg',
+    contentType: 'image/jpeg',
+    size: 42,
+    uploadedAt: '2026-10-30T00:00:00.000Z',
+  }
+  const attached = await repository.updateOrder(photoOrder.id, { measurementPhoto: photo })
+  assert.deepEqual(attached.record.measurementPhoto, photo)
 })
